@@ -1,3 +1,20 @@
+// ============================================================
+// الملف: screens/forgot_password_screen.dart
+// الوظيفة: شاشة استعادة كلمة المرور مع Rate Limiting وعد تنازلي
+// المكانة: Screen Layer — بوابة استعادة كلمة المرور
+//
+// 🎯 ما الذي يفعله هذا الملف؟
+//   1. يُرسِل بريداً لإعادة تعيين كلمة المرور عبر Firebase
+//   2. يُطبِّق Rate Limiting: 3 طلبات كل 15 دقيقة
+//   3. يعرض عداداً تنازلياً عند تجاوز الحد
+//   4. يُعلِم المستخدم بعدد الطلبات المتبقية
+//
+// 🔍 لماذا هذا الـ Rate Limiting مهم؟
+//   بدونه يمكن لأي شخص إرسال مئات الطلبات لبريد شخص آخر.
+//   Firebase لها حماية خاصة بها لكن هذا طبقة حماية إضافية
+//   على مستوى Client-Side.
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../theme/app_theme.dart';
@@ -19,7 +36,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
   final _authService = AuthService();
   final _securityService = AuthSecurityService();
 
-  // حالة Rate Limiting
+  // ============================================================
+  // BLOCK 1: متغيرات Rate Limiting
+  //
+  // 🔍 _isResetLimited:
+  //   true → تجاوز 3 طلبات في 15 دقيقة → الزر معطَّل
+  //
+  // 🔍 _remainingResetAttempts:
+  //   عدد الطلبات المتبقية قبل الوصول للحد.
+  //   يبدأ بـ 3 (الحد الأقصى).
+  //
+  // 🔍 _rateLimitMessage:
+  //   null → لا قيود → لا رسالة
+  //   String → يعرض الرسالة مع العد التنازلي
+  // ============================================================
   bool _isResetLimited = false;
   int _remainingResetAttempts = 3;
   String? _rateLimitMessage;
@@ -31,9 +61,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
   void initState() {
     super.initState();
     _animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeIn));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
+    );
     _animationController.forward();
-    _checkResetRateLimit();
+    _checkResetRateLimit(); // تحقق من الحالة فور فتح الشاشة
   }
 
   @override
@@ -43,7 +75,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
     super.dispose();
   }
 
-  /// التحقق من حالة Rate Limiting لاستعادة كلمة المرور وتحديث الواجهة
+  // ============================================================
+  // BLOCK 2: _checkResetRateLimit() — التحقق من Rate Limiting
+  //
+  // 🔍 نمط العد التنازلي:
+  //   إذا مقيَّد → نُعيِّد استدعاء نفس الدالة بعد ثانية.
+  //   هذا يُنشئ حلقة تُحدِّث العد كل ثانية.
+  //   عند انتهاء الـ 15 دقيقة → _isResetLimited = false
+  //   → الحلقة تتوقف لأن if (_isResetLimited) لن ينفذ.
+  //
+  // 🔍 بيانات الـ Map من _securityService.checkResetRateLimit():
+  //   'isLimited': bool
+  //   'remainingAttempts': int
+  //   'remainingMinutes': int
+  //   'remainingSeconds': int
+  // ============================================================
   Future<void> _checkResetRateLimit() async {
     final status = await _securityService.checkResetRateLimit();
     if (mounted) {
@@ -60,20 +106,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
       });
     }
 
-    // تحديث العد التنازلي كل ثانية إذا كان محدوداً
+    // إذا لا يزال مقيَّداً → تحديث كل ثانية (عد تنازلي)
     if (_isResetLimited) {
       Future.delayed(const Duration(seconds: 1), _checkResetRateLimit);
     }
   }
 
+  // ============================================================
+  // BLOCK 3: _handleReset() — إرسال بريد إعادة التعيين
+  //
+  // 🔍 result['remainingAttempts']:
+  //   كم طلباً تبقى للمستخدم بعد هذا الطلب.
+  //   نُعرضها في رسالة النجاح لإعلام المستخدم.
+  //
+  // 🔍 Navigator.pop(context) بعد النجاح:
+  //   الرجوع لشاشة تسجيل الدخول.
+  //   المستخدم يذهب لبريده للحصول على الرابط.
+  // ============================================================
   Future<void> _handleReset() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
       try {
-        final result = await _authService.sendPasswordReset(
-          _emailController.text,
-        );
-
+        final result = await _authService.sendPasswordReset(_emailController.text);
         final remaining = result['remainingAttempts'] as int;
 
         if (mounted) {
@@ -99,7 +153,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
           message = e.message ?? 'تجاوزت الحد المسموح لطلبات الاستعادة.';
         }
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message, style: const TextStyle(fontFamily: 'Tajawal')), backgroundColor: Colors.red));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message, style: const TextStyle(fontFamily: 'Tajawal')), backgroundColor: Colors.red),
+          );
         }
         _checkResetRateLimit(); // تحديث حالة الواجهة بعد الخطأ
       } finally {
@@ -108,6 +164,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
     }
   }
 
+  // _buildTextField — نفس نمط Login/SignUp
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
@@ -139,10 +196,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
     );
   }
 
-  /// بناء ويدجت تنبيه Rate Limiting مع العد التنازلي
+  // ============================================================
+  // BLOCK 4: _buildRateLimitWarning() — تنبيه Rate Limiting
+  //
+  // 🔍 SizedBox.shrink():
+  //   Widget فارغ بحجم صفر.
+  //   يُستخدم عندما لا نريد إظهار شيء لكن نحتاج Widget.
+  //   أفضل من return null لأن Widget لا يمكن أن يكون null.
+  //
+  // 🔍 التصميم التكيفي:
+  //   أحمر → مقيَّد (تجاوز الحد)
+  //   برتقالي → تحذير (اقتراب من الحد)
+  // ============================================================
   Widget _buildRateLimitWarning() {
+    // لا نعرض شيئاً إذا لا توجد مشكلة
     if (_rateLimitMessage == null && _remainingResetAttempts >= 3) {
-      return const SizedBox.shrink();
+      return const SizedBox.shrink(); // Widget فارغ بحجم صفر
     }
 
     final bool isLocked = _isResetLimited;
@@ -152,8 +221,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
     final IconData icon = isLocked ? Icons.timer_off_outlined : Icons.info_outline_rounded;
 
     final String message = isLocked
-        ? _rateLimitMessage!
-        : 'متبقي لديك $_remainingResetAttempts طلبات استعادة';
+        ? _rateLimitMessage!                           // العد التنازلي
+        : 'متبقي لديك $_remainingResetAttempts طلبات استعادة'; // تحذير
 
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
@@ -168,15 +237,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
           Icon(icon, color: textClr, size: 20),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                color: textClr,
-                fontFamily: 'Tajawal',
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            child: Text(message, style: TextStyle(color: textClr, fontFamily: 'Tajawal', fontSize: 13, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -195,30 +256,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
       backgroundColor: bgColor,
       body: Stack(
         children: [
-          // 1. صورة الخلفية الباهتة
+          // صورة الخلفية مع Gradient
           Container(
             height: size.height * 0.5,
             decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/healthy_food_faded.jpg'),
-                fit: BoxFit.cover,
-              ),
+              image: DecorationImage(image: AssetImage('assets/images/healthy_food_faded.jpg'), fit: BoxFit.cover),
             ),
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withAlpha(20),
-                    bgColor,
-                  ],
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Colors.black.withAlpha(20), bgColor],
                 ),
               ),
             ),
           ),
 
-          // 2. المحتوى
+          // المحتوى
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -231,6 +285,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        // زر الرجوع
                         Align(
                           alignment: Alignment.centerRight,
                           child: IconButton(
@@ -238,8 +293,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
                             onPressed: () => Navigator.pop(context),
                           ),
                         ),
-                        
-                        // أيقونة التطبيق الجديدة
+
+                        // أيقونة القفل
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -250,9 +305,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
                           child: const Icon(Icons.lock_reset_rounded, size: 50, color: AppColors.primary),
                         ),
                         const SizedBox(height: 25),
-                        
-                        Text(
-                          'نسيت كلمة المرور؟',
+
+                        Text('نسيت كلمة المرور؟',
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: textColor, fontFamily: 'Tajawal'),
                           textAlign: TextAlign.center,
                         ),
@@ -264,19 +318,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
                         ),
                         const SizedBox(height: 40),
 
-                        // كارت الحقول
+                        // كارت الإدخال
                         Container(
                           padding: const EdgeInsets.all(25),
                           decoration: BoxDecoration(
                             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                             borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))
-                            ],
+                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
                             border: Border.all(color: isDark ? Colors.white10 : Colors.grey[200]!, width: 1.5),
                           ),
                           child: Column(
                             children: [
+                              // حقل البريد الإلكتروني
                               _buildTextField(
                                 controller: _emailController,
                                 hint: 'البريد الإلكتروني',
@@ -286,14 +339,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
 
                               const SizedBox(height: 20),
 
-                              // عرض تنبيه Rate Limiting مع العد التنازلي
+                              // تنبيه Rate Limiting (يظهر عند الاقتراب من الحد)
                               _buildRateLimitWarning(),
-                              
+
                               const SizedBox(height: 10),
-                              
+
+                              // زر الإرسال (معطَّل إذا كان محدوداً)
                               SizedBox(
-                                width: double.infinity,
-                                height: 55,
+                                width: double.infinity, height: 55,
                                 child: ElevatedButton(
                                   onPressed: (_isLoading || _isResetLimited) ? null : _handleReset,
                                   style: ElevatedButton.styleFrom(
@@ -301,12 +354,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> with Single
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                                     elevation: 0,
-                                    disabledBackgroundColor: Colors.grey[400],
+                                    disabledBackgroundColor: Colors.grey[400], // لون رمادي عند التعطيل
                                   ),
                                   child: _isLoading
                                       ? const CircularProgressIndicator(color: Colors.white)
                                       : Text(
-                                          _isResetLimited ? 'محدود مؤقتاً' : 'إرسال الرابط',
+                                          _isResetLimited ? 'محدود مؤقتاً' : 'إرسال الرابط', // نص الزر يتغير
                                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Tajawal'),
                                         ),
                                 ),

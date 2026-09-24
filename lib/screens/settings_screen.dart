@@ -1,3 +1,17 @@
+// ============================================================
+// : screens/settings_screen.dart
+// :   
+// : Screen Layer     
+//
+//      
+//   1.     (/)  LocaleProvider.
+//   2.     (//) /    ThemeProvider.
+//   3.     (   NotificationSettingsDialog).
+//   4.      .
+//
+//    :
+//    CustomScrollView   (Cards)       .
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
@@ -141,7 +155,7 @@ class SettingsScreen extends StatelessWidget {
                                 const SizedBox(width: 8),
                                 _buildThemeButton(
                                   context: context,
-                                  label: 'فاتح',
+                                  label: 'اتح',
                                   icon: Icons.light_mode_rounded,
                                   selected: themeProvider.themeMode == ThemeMode.light,
                                   onTap: () => themeProvider.setThemeMode(ThemeMode.light),
@@ -178,7 +192,7 @@ class SettingsScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Text(
-                                'معاينة: هذا النص يتغير بتغيير الحجم 🍎',
+                                'معاينة: هذا النص يتغير بتغيير الحجم ',
                                 style: TextStyle(fontFamily: 'Tajawal'),
                                 textAlign: TextAlign.center,
                               ),
@@ -222,7 +236,7 @@ class SettingsScreen extends StatelessWidget {
                       _buildSettingsTile(
                         icon: Icons.notifications_active_rounded,
                         title: 'إعدادات الإشعارات والتذكير',
-                        subtitle: 'التحكم في مواعيد تنبيهاتك الصحية',
+                        subtitle: 'التحكم ي مواعيد تنبيهاتك الصحية',
                         onTap: () => NotificationSettingsDialog.show(context),
                         isDark: isDark,
                       ),

@@ -133,8 +133,11 @@ class _StoresScreenState extends State<StoresScreen> {
   /// يدعم: geo:, https://maps.app.goo.gl/, https://www.google.com/maps/...
   void _openMap(String rawUrl, {String? webFallbackUrl}) async {
     if (rawUrl.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا يوجد موقع محدد لهذا المتجر')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لا يوجد موقع محدد لهذا المتجر')),
+        );
+      }
       return;
     }
 
@@ -146,8 +149,11 @@ class _StoresScreenState extends State<StoresScreen> {
       try {
         await launchUrl(Uri.parse(rawUrl), mode: LaunchMode.externalApplication);
       } catch (_) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر فتح الرابط')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('تعذر فتح الرابط')),
+          );
+        }
       }
       return;
     }
@@ -251,39 +257,25 @@ class _StoresScreenState extends State<StoresScreen> {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('stores').snapshots(), 
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          final List<Map<String, dynamic>> storesList = [];
+
+          if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+            for (var doc in snapshot.data!.docs) {
+              storesList.add(doc.data() as Map<String, dynamic>);
+            }
+          } else {
+            storesList.addAll(_realLibyanStores.map((s) => s.toMap()).toList());
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting && storesList.isEmpty) {
             return const Center(child: CircularProgressIndicator(color: kPrimaryColor));
           }
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.store_outlined, size: 80, color: Colors.grey[300]),
-                  const SizedBox(height: 16),
-                  const Text('لا توجد متاجر مسجلة حالياً', style: TextStyle(fontSize: 18, color: Colors.grey, fontFamily: 'Tajawal')),
-                  if (isAdmin) ...[
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      onPressed: _seedData,
-                      icon: const Icon(Icons.cloud_upload),
-                      label: const Text('رفع المتاجر الحقيقية الآن'),
-                      style: ElevatedButton.styleFrom(backgroundColor: kPrimaryColor, foregroundColor: Colors.white),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }
-
-          final stores = snapshot.data!.docs;
-
           return ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: stores.length,
+            itemCount: storesList.length,
             itemBuilder: (context, index) {
-              final storeData = stores[index].data() as Map<String, dynamic>;
+              final storeData = storesList[index];
               final String name = storeData['name'] ?? 'بدون اسم';
               final String address = storeData['address'] ?? 'بدون عنوان';
               final String imageUrl = storeData['imageUrl'] ?? '';
@@ -350,7 +342,7 @@ class _StoresScreenState extends State<StoresScreen> {
                             child: ElevatedButton.icon(
                               onPressed: () => _openMap(
                                 mapUrl,
-                                webFallbackUrl: storeData['mapsWebUrl'] as String?,
+                                webFallbackUrl: mapsWebUrl,
                               ),
                               icon: Icon(isOnline ? Icons.link : Icons.map_rounded, color: Colors.white),
                               label: Text(

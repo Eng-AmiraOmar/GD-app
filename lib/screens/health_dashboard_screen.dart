@@ -1,9 +1,26 @@
+// ============================================================
+// الملف: screens/health_dashboard_screen.dart
+// الوظيفة: لوحة متابعة للإحصائيات الصحية (السعرات والماء)
+// المكانة: Screen Layer — قسم الإحصائيات الصحية
+//
+// 🎯 ما الذي يفعله هذا الملف؟
+//   1. يعرض أهداف المستخدم الصحية (السعرات المستهدفة، الماء المستهدف).
+//   2. يعرض ملخص لحالة اليوم (كم استهلك من سعرات وماء، عدد الأدوية).
+//   3. يعرض رسوماً بيانية (Charts) لاستهلاك الماء والسعرات خلال آخر 7 أيام.
+//   4. يعتمد على Firebase لجلب بيانات الاستهلاك التاريخية (Logs).
+//
+// 🔍 تصميم هذه الشاشة:
+//   تستخدم مكتبة fl_chart لرسم المخططات البيانية الاحترافية.
+//   تستخدم BackdropFilter لتطبيق تأثير الزجاج (Glassmorphism) على البطاقات العلوية.
+//   تستخدم AnimatedSwitcher لتبديل العرض بين مخطط الماء ومخطط السعرات بشكل سلس.
+// ============================================================
+
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
+import 'package:fl_chart/fl_chart.dart'; // مكتبة المخططات البيانية
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui';
+import 'dart:ui'; // مطلوب لتأثيرات الـ Blur (Glassmorphism)
 import '../services/firebase_service.dart';
 import '../providers/health_provider.dart';
 import '../widgets/custom_back_button.dart';
@@ -16,13 +33,18 @@ class HealthDashboardScreen extends StatefulWidget {
 }
 
 class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
+  // ============================================================
+  // BLOCK 1: المتغيرات الأساسية
+  // ============================================================
   final FirebaseService _firebaseService = FirebaseService();
-  int _selectedChart = 0; // 0 for Water, 1 for Calories
+  int _selectedChart = 0; // حالة المخطط: 0 للماء، 1 للسعرات الحرارية
 
   @override
   Widget build(BuildContext context) {
     const kPrimaryColor = Color(0xFF1E6F5C);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    // جلب البيانات الصحية الحالية (الأهداف والاستهلاك اليومي)
     final healthProvider = Provider.of<HealthProvider>(context);
 
     return Scaffold(
@@ -32,14 +54,18 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
         backgroundColor: kPrimaryColor,
         foregroundColor: Colors.white,
         centerTitle: true,
-        elevation: 0,
+        elevation: 0, // إزالة الظل لدمج الـ AppBar مع الحاوية السفلية بسلاسة
         leading: const CustomBackButton(),
       ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header with Glassmorphism
+            // ============================================================
+            // BLOCK 2: الرأس (Header) - يعرض الأهداف الصحية
+            //
+            // 🔍 يحتوي على تأثير Glassmorphism عبر _buildSummaryCard
+            // ============================================================
             Container(
               width: double.infinity,
               padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20, top: 10),
@@ -58,8 +84,10 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
                   const SizedBox(height: 25),
                   Row(
                     children: [
+                      // بطاقة هدف السعرات
                       _buildSummaryCard('هدف السعرات', '${healthProvider.targetCalories}', 'kcal', Icons.local_fire_department_rounded, Colors.orangeAccent),
                       const SizedBox(width: 15),
+                      // بطاقة هدف الماء
                       _buildSummaryCard('هدف الماء', '${healthProvider.targetWater}', 'ml', Icons.water_drop_rounded, Colors.lightBlueAccent),
                     ],
                   ),
@@ -69,7 +97,9 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
             
             const SizedBox(height: 25),
             
-            // ─── Daily Status ───
+            // ============================================================
+            // BLOCK 3: حالة اليوم (Daily Status)
+            // ============================================================
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _buildDailyStatusCard(healthProvider, isDark),
@@ -77,7 +107,11 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
             
             const SizedBox(height: 25),
             
-            // Custom Tab Switcher
+            // ============================================================
+            // BLOCK 4: مبدل المخططات (Tab Switcher) - لاختيار الماء أو السعرات
+            //
+            // 🔍 يعتمد على _selectedChart لتغيير لون الخلفية والأيقونات بـ Animation
+            // ============================================================
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
@@ -88,6 +122,7 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
                 ),
                 child: Row(
                   children: [
+                    // زر الماء
                     Expanded(
                       child: GestureDetector(
                         onTap: () => setState(() => _selectedChart = 0),
@@ -110,6 +145,7 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
                         ),
                       ),
                     ),
+                    // زر السعرات
                     Expanded(
                       child: GestureDetector(
                         onTap: () => setState(() => _selectedChart = 1),
@@ -139,7 +175,11 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
 
             const SizedBox(height: 25),
 
-            // Conditional Chart Display
+            // ============================================================
+            // BLOCK 5: عرض المخطط البياني (Chart Display)
+            //
+            // 🔍 AnimatedSwitcher يُعطي تأثيراً جميلاً عند التبديل بين المخططين
+            // ============================================================
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: _selectedChart == 0 
@@ -154,15 +194,26 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     );
   }
 
+  // ============================================================
+  // BLOCK 6: وظائف بناء المخططات البيانية (Streams & Charts)
+  //
+  // 🔍 StreamBuilder:
+  //   يستمع للتغييرات في قاعدة بيانات Firebase مباشرة.
+  //   كلما أضاف المستخدم ماءً أو سعرات، سيتحدث المخطط فوراً.
+  // ============================================================
+  
+  // مخطط الماء
   Widget _buildWaterSection(double target, bool isDark) {
     return Column(
       key: const ValueKey('water'),
       children: [
         StreamBuilder<List<Map<String, dynamic>>>(
-          stream: _firebaseService.getWaterLogsStream(),
+          stream: _firebaseService.getWaterLogsStream(), // جلب سجلات الماء من Firestore
           builder: (context, snapshot) {
+            // أثناء الانتظار نعرض مؤشر تحميل
             if (snapshot.connectionState == ConnectionState.waiting) return const SizedBox(height: 250, child: Center(child: CircularProgressIndicator()));
-            final logs = snapshot.data ?? [];
+            final logs = snapshot.data ?? []; // إذا لم تكن هناك بيانات نجعلها قائمة فارغة
+            // رسم المخطط البياني
             return _buildChart(context, logs, Colors.blueAccent, 'ml', target, isDark);
           },
         ),
@@ -170,15 +221,17 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     );
   }
 
+  // مخطط السعرات
   Widget _buildCaloriesSection(double target, bool isDark) {
     return Column(
       key: const ValueKey('calories'),
       children: [
         StreamBuilder<List<Map<String, dynamic>>>(
-          stream: _firebaseService.getCalorieLogsStream(),
+          stream: _firebaseService.getCalorieLogsStream(), // جلب سجلات السعرات من Firestore
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) return const SizedBox(height: 250, child: Center(child: CircularProgressIndicator()));
             final logs = snapshot.data ?? [];
+            // رسم المخطط البياني
             return _buildChart(context, logs, Colors.orangeAccent, 'kcal', target, isDark);
           },
         ),
@@ -186,12 +239,16 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     );
   }
 
-  // Premium Glassmorphism Card
+  // ============================================================
+  // BLOCK 7: الوظائف المساعدة لرسم واجهة المستخدم
+  // ============================================================
+
+  // بطاقة ملخص الأهداف العلوية (بتأثير Glassmorphism)
   Widget _buildSummaryCard(String title, String value, String unit, IconData icon, Color color) {
     return Expanded(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
-        child: BackdropFilter(
+        child: BackdropFilter( // تأثير التمويه (Blur) لخلفية البطاقة
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
             padding: const EdgeInsets.all(12),
@@ -226,7 +283,16 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     );
   }
 
+  // ============================================================
+  // BLOCK 8: بناء المخطط البياني (LineChart) من fl_chart
+  //
+  // 🔍 كيف يعمل المخطط؟
+  //   1. يجمع البيانات (التي تم جلبها من Firebase) حسب اليوم (آخر 7 أيام).
+  //   2. يحولها إلى نقاط (FlSpot) (X يمثل اليوم، Y يمثل الكمية).
+  //   3. يرسم خطاً أفقياً يمثل "الهدف" لمقارنة الأداء بالهدف المطلوب.
+  // ============================================================
   Widget _buildChart(BuildContext context, List<Map<String, dynamic>> logs, Color chartColor, String unit, double target, bool isDark) {
+    // إذا لم توجد بيانات نعرض رسالة خطأ بسيطة بدلاً من رسم المخطط
     if (logs.isEmpty) {
       return Container(
         margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -255,20 +321,22 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
     
     final now = DateTime.now();
     for (var log in logs) {
-      if (log['timestamp'] == null) continue;
+      if (log['timestamp'] == null) continue; // تخطي البيانات التالفة
       DateTime date = (log['timestamp'] as Timestamp).toDate();
       final difference = now.difference(date).inDays;
-      if (difference < 7) {
+      if (difference < 7) { // إذا كانت البيانات ضمن آخر أسبوع
         dailyTotals[difference] = (dailyTotals[difference] ?? 0) + (log['amount'] as num).toDouble();
       }
     }
 
+    // تحويل البيانات المجمعة إلى نقاط للرسم (X, Y)
     List<FlSpot> spots = [];
-    double maxY = target > 0 ? target * 1.5 : 2000;
+    double maxY = target > 0 ? target * 1.5 : 2000; // تحديد أقصى قيمة لمحور Y (لتجنب خروج الخط عن الشاشة)
 
+    // نبدأ من 6 (أقدم يوم) إلى 0 (اليوم)
     for (int i = 6; i >= 0; i--) {
       final value = dailyTotals[i] ?? 0;
-      if (value > maxY) maxY = value;
+      if (value > maxY) maxY = value; // تحديث أقصى قيمة إذا لزم الأمر
       spots.add(FlSpot((6 - i).toDouble(), value));
     }
 
@@ -284,11 +352,13 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
       ),
       child: LineChart(
         LineChartData(
+          // إعدادات الشبكة الخلفية للمخطط
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
             getDrawingHorizontalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.15), strokeWidth: 1, dashArray: [5, 5]),
           ),
+          // إعدادات النصوص والأرقام على المحاور (X, Y)
           titlesData: FlTitlesData(
             show: true,
             bottomTitles: AxisTitles(
@@ -299,34 +369,38 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
                   if (daysAgo == 0) return const Padding(padding: EdgeInsets.only(top: 10.0), child: Text('اليوم', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)));
                   if (daysAgo == 1) return const Padding(padding: EdgeInsets.only(top: 10.0), child: Text('أمس', style: TextStyle(fontSize: 11)));
                   
+                  // تحويل الأيام الأقدم لأسماء أيام الأسبوع مثل 'سبت' 'أحد'
                   final date = now.subtract(Duration(days: daysAgo));
                   return Padding(padding: const EdgeInsets.only(top: 10.0), child: Text(DateFormat('E', 'ar').format(date), style: const TextStyle(fontSize: 11)));
                 },
               ),
             ),
+            // إخفاء العناوين الجانبية والعلوية
             leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           ),
-          borderData: FlBorderData(show: false),
+          borderData: FlBorderData(show: false), // إخفاء إطار المخطط الخارجي
           minX: 0,
           maxX: 6,
           minY: 0,
           maxY: maxY,
+          // إعدادات خط الرسم الرئيسي
           lineBarsData: [
             LineChartBarData(
               spots: spots,
-              isCurved: true,
+              isCurved: true, // جعل الخط منحنياً بدلاً من حاد
               curveSmoothness: 0.35,
               color: chartColor,
-              barWidth: 4,
+              barWidth: 4, // سمك الخط
               isStrokeCapRound: true,
               dotData: FlDotData(
-                show: true,
+                show: true, // إظهار النقاط على الخط
                 getDotPainter: (spot, percent, barData, index) {
                   return FlDotCirclePainter(radius: 5, color: isDark ? const Color(0xFF1E1E1E) : Colors.white, strokeWidth: 3, strokeColor: chartColor);
                 },
               ),
+              // تعبئة المنطقة تحت الخط بالتدرج اللوني
               belowBarData: BarAreaData(
                 show: true,
                 gradient: LinearGradient(
@@ -337,25 +411,27 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
               ),
             ),
           ],
+          // إعدادات التفاعل (عند النقر على نقطة)
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
               getTooltipItems: (touchedSpots) {
                 return touchedSpots.map((LineBarSpot touchedSpot) {
                   return LineTooltipItem(
-                    '${touchedSpot.y.toInt()} $unit',
+                    '${touchedSpot.y.toInt()} $unit', // إظهار القيمة بوحدتها
                     const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14),
                   );
                 }).toList();
               },
             ),
           ),
+          // خط الهدف الإضافي (الأخضر المتقطع)
           extraLinesData: ExtraLinesData(
             horizontalLines: target > 0 ? [
               HorizontalLine(
                 y: target,
                 color: Colors.greenAccent.withOpacity(0.8),
                 strokeWidth: 2,
-                dashArray: [8, 4],
+                dashArray: [8, 4], // خط متقطع
                 label: HorizontalLineLabel(
                   show: true,
                   alignment: Alignment.topRight,
@@ -367,12 +443,13 @@ class _HealthDashboardScreenState extends State<HealthDashboardScreen> {
             ] : [],
           ),
         ),
-        duration: const Duration(milliseconds: 800),
+        duration: const Duration(milliseconds: 800), // أنيميشن ظهور المخطط
         curve: Curves.easeOutCubic,
       ),
     );
   }
 
+  // بطاقة حالة اليوم الوسطى
   Widget _buildDailyStatusCard(HealthProvider health, bool isDark) {
     const kPrimaryColor = Color(0xFF1E6F5C);
     return Container(

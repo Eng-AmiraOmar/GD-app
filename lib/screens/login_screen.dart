@@ -1,3 +1,22 @@
+// ============================================================
+// الملف: screens/login_screen.dart
+// الوظيفة: شاشة تسجيل الدخول مع حماية أمنية متعددة الطبقات
+// المكانة: Screen Layer — بوابة الدخول للتطبيق
+//
+// 🎯 ما الذي يفعله هذا الملف؟
+//   1. نموذج تسجيل دخول (بريد + كلمة مرور) مع Validation
+//   2. تسجيل الدخول بحساب Google
+//   3. عرض رسائل أمنية:
+//      - عدد المحاولات المتبقية قبل القفل
+//      - العد التنازلي عند قفل الحساب
+//   4. أنيميشن Fade In عند فتح الشاشة
+//
+// 🔍 مزامنة طبقتا الأمان:
+//   AuthSecurityService → يتحقق في _checkLockout()
+//   AuthService → يُطبِّق الأمان عند _handleLogin()
+//   هذان يعملان معاً لحماية تسجيل الدخول.
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -17,38 +36,82 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
+// ============================================================
+// _LoginScreenState with SingleTickerProviderStateMixin
+// لـ AnimationController (أنيميشن الـ Fade In عند فتح الشاشة)
+// ============================================================
 class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+  // ============================================================
+  // BLOCK 1: متغيرات الشاشة
+  //
+  // 🔍 TextEditingController:
+  //   _emailController → يتحكم في حقل البريد الإلكتروني
+  //   _passwordController → يتحكم في حقل كلمة المرور
+  //
+  // 🔍 GlobalKey<FormState> _formKey:
+  //   مفتاح يُعطي هوية للـ Form.
+  //   يُستخدم لاستدعاء _formKey.currentState!.validate()
+  //   عند ذلك يُشغِّل كل validators في حقول النموذج.
+  //
+  // 🔍 _isLoading → يُظهر/يُخفي مؤشر التحميل على زر الدخول.
+  // 🔍 _isPasswordVisible → هل تُعرض كلمة المرور أم مخفية؟
+  // 🔍 _isLockedOut → هل الحساب مقفول؟ (يُعطِّل زر الدخول)
+  // 🔍 _securityMessage → رسالة أمنية: عدد المحاولات أو وقت القفل
+  // ============================================================
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>(); // هوية النموذج للتحقق
   bool _isLoading = false;
   bool _isPasswordVisible = false;
 
-  final _authService = AuthService();
-  final _securityService = AuthSecurityService();
-  String? _securityMessage;
-  bool _isLockedOut = false;
+  final _authService = AuthService();          // خدمة المصادقة
+  final _securityService = AuthSecurityService(); // خدمة الأمان
+  String? _securityMessage;  // رسالة أمنية (null = لا رسالة)
+  bool _isLockedOut = false; // هل الحساب مقفول؟
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
+  // ============================================================
+  // BLOCK 2: initState() — التهيئة
+  //
+  // 🔍 CurvedAnimation:
+  //   يُضيف منحنى حركة (Curve) للأنيميشن.
+  //   Curves.easeIn → يبدأ ببطء ثم يتسارع.
+  //   هذا أطبيعي من الظهور الخطي الرتيب.
+  // ============================================================
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeIn));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeIn), // منحنى يبدأ بطيء ثم سريع
+    );
     _animationController.forward();
-    _checkLockout();
+    _checkLockout(); // تحقق من حالة القفل فور فتح الشاشة
   }
 
   @override
   void dispose() {
     _animationController.dispose();
-    _emailController.dispose();
+    _emailController.dispose();   // تحرير موارد الـ Controller
     _passwordController.dispose();
     super.dispose();
   }
 
+  // ============================================================
+  // BLOCK 3: _checkLockout() — التحقق من القفل وتحديث الواجهة
+  //
+  // 🔍 منطق العد التنازلي:
+  //   إذا الحساب مقفول → تحديث الرسالة كل ثانية تلقائياً.
+  //   Future.delayed(Duration(seconds:1), _checkLockout)
+  //   = استدعاء نفس الدالة بعد ثانية → loop
+  //   هذا يُظهر العد التنازلي "5 د و 43 ث" ... "5 د و 42 ث" ...
+  //
+  // 🔍 getRemainingAttempts():
+  //   إذا لم يكن مقفولاً → كم محاولة متبقية؟
+  //   إذا أقل من 5 → نُظهر تحذير (ليس 5 = الكل ولا مخاوف)
+  // ============================================================
   Future<void> _checkLockout() async {
     final status = await _securityService.checkLockoutStatus();
     if (status['isLocked'] == true) {
@@ -68,13 +131,34 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           if (remaining < 5) {
             _securityMessage = 'متبقي لديك $remaining محاولات قبل قفل الحساب';
           } else {
-            _securityMessage = null;
+            _securityMessage = null; // لا حاجة للتحذير
           }
         });
       }
     }
   }
 
+  // ============================================================
+  // BLOCK 4: _handleLogin() — تسجيل الدخول بالبريد وكلمة المرور
+  //
+  // 🔍 _formKey.currentState!.validate():
+  //   يُشغِّل كل validator في حقول الـ Form.
+  //   إذا أي validator أرجع String (خطأ) → يُوقِف العملية.
+  //   إذا كلها أرجعت null (صحيح) → يُكمِل.
+  //
+  // 🔍 on FirebaseAuthException catch (e):
+  //   نُمسِك أخطاء Firebase فقط.
+  //   e.code → كود الخطأ المحدد من Firebase
+  //   نُترجِمها لرسائل عربية مفهومة للمستخدم.
+  //
+  // 🔍 finally:
+  //   يُنفَّذ دائماً (حتى لو catch وقع).
+  //   نُعيِّن _isLoading = false لإخفاء مؤشر التحميل.
+  //
+  // 🔍 Navigator.pushReplacement:
+  //   بعد الدخول الناجح → الانتقال للـ HomeScreen.
+  //   replacement = لا يمكن الرجوع للـ LoginScreen بـ Back.
+  // ============================================================
   Future<void> _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
@@ -87,28 +171,41 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
         }
       } on FirebaseAuthException catch (e) {
+        // ترجمة أكواد Firebase لرسائل عربية
         String message = e.message ?? 'حدث خطأ غير متوقع';
         if (e.code == 'invalid-credential' || e.code == 'wrong-password' || e.code == 'user-not-found') {
           message = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
         } else if (e.code == 'account-locked') {
-          message = e.message!;
+          message = e.message!; // رسالة القفل من AuthSecurityService
         } else if (e.code == 'too-many-requests') {
-          message = e.message!;
+          message = e.message!; // رسالة Rate Limiting
         }
-        
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(message, style: const TextStyle(fontFamily: 'Tajawal')),
             backgroundColor: Colors.red,
           ));
         }
-        _checkLockout();
+        _checkLockout(); // تحديث رسالة الأمان بعد المحاولة الفاشلة
       } finally {
-        if (mounted) setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false); // إخفاء التحميل دائماً
       }
     }
   }
 
+  // ============================================================
+  // BLOCK 5: _handleGoogleSignIn() — تسجيل الدخول بـ Google
+  //
+  // 🔍 catch متعدد:
+  //   on FirebaseAuthException → خطأ خاص بـ Firebase
+  //   catch (e) → أي خطأ آخر (Network، إلغاء المستخدم)
+  //   هذا يُغطي كل حالات الفشل الممكنة.
+  //
+  // 🔍 userCred != null:
+  //   إذا ألغى المستخدم اختيار حساب Google → null
+  //   نتحقق من ذلك قبل الانتقال.
+  // ============================================================
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
     try {
@@ -124,6 +221,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         ));
       }
     } catch (e) {
+      // أي خطأ غير متوقع (network، إلغاء، إلخ)
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('حدث خطأ أثناء الاتصال بحساب Google', style: TextStyle(fontFamily: 'Tajawal')),
@@ -135,6 +233,23 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     }
   }
 
+  // ============================================================
+  // BLOCK 6: _buildTextField() — حقل نص موحَّد الشكل
+  //
+  // 🔍 لماذا دالة مساعدة بدلاً من كتابة TextFormField في كل مرة؟
+  //   التطبيق له أكثر من حقل بنفس التصميم.
+  //   بدلاً من تكرار 30 سطراً لكل حقل → دالة تأخذ parameters.
+  //   هذا يُسمى DRY Principle (Don't Repeat Yourself).
+  //
+  // 🔍 obscureText: isPassword && !_isPasswordVisible:
+  //   isPassword = true → يخفي النص
+  //   _isPasswordVisible = true → المستخدم أراد إظهاره
+  //   فقط عند (كلاهما) يظهر النص، وإلا يبقى مخفياً.
+  //
+  // 🔍 String? Function(String?)? validator:
+  //   نوع دالة التحقق (nullable)
+  //   يأخذ String? ويُرجع String? (null = صحيح، String = خطأ)
+  // ============================================================
   Widget _buildTextField({
     required TextEditingController controller,
     required String hint,
@@ -150,13 +265,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
     return TextFormField(
       controller: controller,
-      obscureText: isPassword && !_isPasswordVisible,
+      obscureText: isPassword && !_isPasswordVisible, // إخفاء النص للباسوورد
       style: TextStyle(color: tColor, fontFamily: 'Tajawal', fontSize: 16),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: hintColor, fontFamily: 'Tajawal', fontSize: 15),
-        prefixIcon: Icon(icon, color: AppColors.primary),
-        suffixIcon: suffixIcon,
+        prefixIcon: Icon(icon, color: AppColors.primary), // أيقونة اليسار
+        suffixIcon: suffixIcon, // أيقونة اليمين (اختيارية، لعرض/إخفاء كلمة المرور)
         filled: true,
         fillColor: isDark ? const Color(0xFF1E1E1E) : Colors.grey[50],
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
@@ -165,10 +280,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         errorStyle: const TextStyle(color: Colors.redAccent),
       ),
-      validator: validator,
+      validator: validator, // دالة التحقق من الصحة
     );
   }
 
+  // ============================================================
+  // BLOCK 7: build() — بناء الواجهة
+  // ============================================================
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -182,43 +300,38 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       backgroundColor: bgColor,
       body: Stack(
         children: [
-          // 1. صورة الخلفية الباهتة تتلاشى للون الخلفية
+          // ── صورة الخلفية مع Gradient تلاشي ──
           Container(
             height: size.height * 0.6,
             decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/healthy_food_faded.jpg'),
-                fit: BoxFit.cover,
-              ),
+              image: DecorationImage(image: AssetImage('assets/images/healthy_food_faded.jpg'), fit: BoxFit.cover),
             ),
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withAlpha(20),
-                    bgColor,
-                  ],
+                  colors: [Colors.black.withAlpha(20), bgColor],
                 ),
               ),
             ),
           ),
 
-          // 2. المحتوى
+          // ── المحتوى الرئيسي ──
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
+                // SingleChildScrollView: يُمكِّن التمرير عند ظهور لوحة المفاتيح
                 padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 20),
                 child: FadeTransition(
-                  opacity: _fadeAnimation,
+                  opacity: _fadeAnimation, // أنيميشن الظهور التدريجي
                   child: Form(
-                    key: _formKey,
+                    key: _formKey, // ربط النموذج بالـ Key للتحقق
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // أيقونة التطبيق الجديدة
+                        // شعار التطبيق
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -229,21 +342,20 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                           child: const Icon(Icons.eco_rounded, size: 50, color: AppColors.primary),
                         ),
                         const SizedBox(height: 25),
-                        
-                        Text(
-                          l10n.welcomeBack,
+
+                        // عنوان الترحيب
+                        Text(l10n.welcomeBack,
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: textColor, fontFamily: 'Tajawal'),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'سجل دخولك لمتابعة رحلتك الصحية',
+                        Text('سجل دخولك لمتابعة رحلتك الصحية',
                           style: TextStyle(fontSize: 16, color: subtitleColor, fontFamily: 'Tajawal'),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 15),
 
-                        // مؤشر الأمان الآمن
+                        // مؤشر الأمان (شارة الاتصال المشفَّر)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -257,19 +369,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                         ),
                         const SizedBox(height: 15),
 
-                        // كارت الحقول
+                        // ── كارت حقول تسجيل الدخول ──
                         Container(
                           padding: const EdgeInsets.all(25),
                           decoration: BoxDecoration(
                             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                             borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))
-                            ],
+                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
                             border: Border.all(color: isDark ? Colors.white10 : Colors.grey[200]!, width: 1.5),
                           ),
                           child: Column(
                             children: [
+                              // حقل البريد الإلكتروني
                               _buildTextField(
                                 controller: _emailController,
                                 hint: l10n.email,
@@ -277,20 +388,25 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                 validator: (value) => InputValidators.validateEmail(value, context),
                               ),
                               const SizedBox(height: 20),
-                              
+
+                              // حقل كلمة المرور مع زر إظهار/إخفاء
                               _buildTextField(
                                 controller: _passwordController,
                                 hint: l10n.password,
                                 icon: Icons.lock_outline_rounded,
                                 isPassword: true,
                                 suffixIcon: IconButton(
-                                  icon: Icon(_isPasswordVisible ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: AppColors.primary),
+                                  icon: Icon(
+                                    _isPasswordVisible ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                                    color: AppColors.primary,
+                                  ),
                                   onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                                 ),
                                 validator: (value) => (value == null || value.isEmpty) ? 'الرجاء إدخال كلمة المرور' : null,
                               ),
                               const SizedBox(height: 10),
-                              
+
+                              // رابط "نسيت كلمة المرور؟"
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton(
@@ -299,7 +415,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                 ),
                               ),
 
-                              // عرض تنبيهات الأمان (قفل الحساب أو المحاولات المتبقية)
+                              // ── تنبيه الأمان (قفل أو محاولات متبقية) ──
+                              // 🔍 if (_securityMessage != null) → يظهر فقط عند وجود رسالة
+                              // اللون أحمر للقفل، برتقالي للتحذير
                               if (_securityMessage != null) ...[
                                 const SizedBox(height: 10),
                                 Container(
@@ -332,12 +450,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                   ),
                                 ),
                               ],
-                              
+
                               const SizedBox(height: 20),
-                              
+
+                              // زر تسجيل الدخول
+                              // onPressed: null عند التحميل أو القفل → الزر معطَّل
                               SizedBox(
-                                width: double.infinity,
-                                height: 55,
+                                width: double.infinity, height: 55,
                                 child: ElevatedButton(
                                   onPressed: _isLoading || _isLockedOut ? null : _handleLogin,
                                   style: ElevatedButton.styleFrom(
@@ -346,33 +465,29 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                                     elevation: 0,
                                   ),
+                                  // يُظهر مؤشر تحميل أثناء العملية
                                   child: _isLoading
                                       ? const CircularProgressIndicator(color: Colors.white)
                                       : Text(l10n.login, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
                                 ),
                               ),
 
-                              // خط فاصل للدخول الآمن
                               const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.grey[300])),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    child: Text(
-                                      'أو سجل دخولك عبر',
-                                      style: TextStyle(color: subtitleColor, fontSize: 13, fontFamily: 'Tajawal'),
-                                    ),
-                                  ),
-                                  Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.grey[300])),
-                                ],
-                              ),
+                              // ── فاصل "أو سجل دخولك عبر" ──
+                              Row(children: [
+                                Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.grey[300])),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  child: Text('أو سجل دخولك عبر', style: TextStyle(color: subtitleColor, fontSize: 13, fontFamily: 'Tajawal')),
+                                ),
+                                Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.grey[300])),
+                              ]),
                               const SizedBox(height: 15),
 
-                              // زر تسجيل الدخول الموثوق بـ Google
+                              // ── زر تسجيل الدخول بـ Google ──
+                              // FaIcon من font_awesome_flutter → أيقونة Google الرسمية
                               SizedBox(
-                                width: double.infinity,
-                                height: 55,
+                                width: double.infinity, height: 55,
                                 child: OutlinedButton.icon(
                                   onPressed: _isLoading || _isLockedOut ? null : _handleGoogleSignIn,
                                   icon: const FaIcon(FontAwesomeIcons.google, size: 20, color: AppColors.accent),
@@ -387,9 +502,10 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             ],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 30),
-                        
+
+                        // رابط "إنشاء حساب جديد"
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

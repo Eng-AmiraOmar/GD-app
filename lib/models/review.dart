@@ -1,14 +1,54 @@
+// ============================================================
+// الملف: models/review.dart
+// الوظيفة: تعريف هيكل بيانات تقييم أو مراجعة لمنتج أو وصفة
+// المكانة: Model Layer
+//
+// 🎯 ما هي Review؟
+//   نظام التقييمات (1-5 نجوم + تعليق نصي) مثل Amazon أو Google Play.
+//   المستخدم يُقيِّم المنتجات والوصفات.
+//
+// 🔗 من يستخدم هذا الملف؟
+//   - FirebaseService → يحفظ ويجلب Reviews
+//   - ReviewsSection (Widget) → يعرض Reviews ويُضيف جديدة
+//   - ProductDetailsScreen → يحتوي على ReviewsSection
+// ============================================================
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Review {
   final String id;
+
+  // معرّف المستخدم الذي كتب التقييم (من Firebase Auth)
   final String userId;
+
+  // اسم المستخدم للعرض
   final String userName;
+
+  // رابط صورة المستخدم — اختيارية
   final String? userImage;
+
+  // التقييم من 1.0 إلى 5.0 (double لأن Dart يتعامل مع Stars كـ double)
   final double rating;
+
+  // التعليق النصي
   final String comment;
+
   final DateTime timestamp;
-  final String targetId; // Product ID or Recipe ID
+
+  // ============================================================
+  // 🔍 لماذا targetId و targetType؟
+  //   نفس كلاس Review يُستخدم لتقييم كلٍّ من:
+  //   - المنتجات (products)
+  //   - الوصفات (recipes)
+  //
+  //   بدلاً من إنشاء كلاسين منفصلين، نستخدم:
+  //   targetId → ID المنتج أو الوصفة
+  //   targetType → 'product' أو 'recipe'
+  //
+  //   ويُستخدمان في FirebaseService لتحديد أين تُحفظ Review:
+  //   collection(targetType == 'product' ? 'products' : 'recipes')
+  // ============================================================
+  final String targetId;
   final String targetType; // 'product' or 'recipe'
 
   Review({

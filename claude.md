@@ -42,17 +42,20 @@
 - **Firebase Messaging** (^16.2.0) — Push Notifications
 
 ### Local Database
-- **Hive** (^2.2.3) + **Hive Flutter** (^1.1.0) — تخزين محلي بـ 4 boxes:
-  - `settings` — الإعدادات العامة
-  - `health_profile` — البيانات الصحية
+- **Hive** (^2.2.3) + **Hive Flutter** (^1.1.0) — تخزين محلي بـ 6 boxes:
+  - `settings` — الإعدادات العامة (theme, locale, font_scale)
+  - `health_profile` — البيانات الصحية + pending_tasks
   - `symptoms` — سجل الأعراض
   - `meals` — مفكرة الطعام
-- **Shared Preferences** (^2.5.5) — إعدادات بسيطة
+  - `chat_sessions` — جلسات المحادثة مع الذكاء الاصطناعي
+  - `auth_security` — Rate Limiting وبيانات قفل الحساب
+- **Shared Preferences** (^2.5.5) — تخزين Cache للوصفات
 
 ### External APIs
 - **Spoonacular API** — وصفات دولية صحية
-- **Groq AI (LLama 4 Scout)** — مستشار طبي ذكي + تحليل صور الطعام بالـ Vision
-- **Edamam API** — معلومات غذائية
+- **Groq AI (Llama 3.3 70B Versatile)** — مستشار طبي ذكي (نصي)
+- **Groq AI (Llama 3.2 11B Vision)** — تحليل صور الطعام والوثائق الطبية بالـ Vision
+- **Edamam API** — معلومات غذائية (Fallback)
 - **ImgBB API** — رفع الصور
 
 ### UI & Animation
@@ -98,7 +101,8 @@ lib/
 │   ├── app_order.dart
 │   ├── review.dart
 │   ├── shipping_address.dart
-│   └── app_notification.dart
+│   ├── app_notification.dart
+│   └── chat_session.dart      # جلسة محادثة AI (SessionType, Pin, Preview, Tags, messageCount)
 │
 ├── providers/                 # ChangeNotifier state management
 │   ├── cart_provider.dart
@@ -109,15 +113,19 @@ lib/
 │   └── locale_provider.dart
 │
 ├── services/                  # Business logic & API communication
-│   ├── api_service.dart       # ★ الخدمة الأساسية (Spoonacular, Groq AI, Edamam)
-│   ├── firebase_service.dart  # CRUD operations with Firestore
-│   ├── notification_service.dart  # إشعارات ذكية مخصصة
-│   ├── food_service.dart      # بيانات الأكلات الليبية والبدائل الصحية
-│   ├── pdf_service.dart       # إنشاء تقارير PDF عربية
-│   ├── local_db_service.dart  # Hive wrapper
-│   ├── sync_service.dart      # مزامنة البيانات المعلقة
-│   ├── ai_calorie_service.dart # حساب السعرات بالـ AI
-│   └── auth_service.dart      # Authentication wrapper
+│   ├── api_service.dart           # ★ الخدمة الأساسية (Spoonacular, Edamam)
+│   ├── openai_ai_service.dart     # ★ المحرك الرئيسي لـ Groq AI (Llama 3.3 + Vision)
+│   ├── gemini_ai_service.dart     # خدمة Gemini AI (معلقة - تحتاج API Key)
+│   ├── firebase_service.dart      # CRUD operations with Firestore
+│   ├── notification_service.dart  # إشعارات ذكية مخصصة + FCM
+│   ├── food_service.dart          # بيانات الأكلات الليبية والبدائل الصحية
+│   ├── pdf_service.dart           # إنشاء تقارير PDF عربية
+│   ├── local_db_service.dart      # Hive wrapper
+│   ├── sync_service.dart          # مزامنة البيانات المعلقة (Workmanager)
+│   ├── ai_calorie_service.dart    # حساب السعرات بالـ AI
+│   ├── auth_service.dart          # Authentication (Email + Google)
+│   ├── auth_security_service.dart # Rate Limiting & Account Lockout
+│   └── chat_history_service.dart  # إدارة جلسات المحادثة في Hive
 │
 ├── screens/                   # UI pages (32 screen)
 │   ├── splash_screen.dart
@@ -159,6 +167,9 @@ lib/
 │   ├── reviews_section.dart
 │   └── social_button.dart
 │
+├── utils/                     # Utilities & Helpers
+│   └── input_validators.dart  # Sanitization & Validation (XSS Protection)
+│
 ├── theme/
 │   └── app_theme.dart         # AppColors + AppTheme (Light & Dark)
 │
@@ -196,6 +207,8 @@ UI (Screen) → Provider (State) → Service (Logic) → Firebase/API/Hive
 11. **استخدم `flutter_animate`** للأنيميشن بدلاً من الأنيميشن اليدوي.
 12. **تحقق من `userId != null`** قبل أي عملية Firebase.
 13. **استخدم الـ Shimmer** كـ loading placeholder بدلاً من CircularProgressIndicator العادي.
+14. **نظام Retry:** عند فشل API، استخدم `SnackBarAction` مع `retryAction` callback بدلاً من رسالة خطأ ثابتة.
+15. **Typing Indicator:** استخدم `_TypingDotsIndicator` (AnimationController + sin) للدلالة على معالجة AI بدلاً من CircularProgressIndicator.
 
 ### 🔴 DON'T (ممنوع):
 1. **لا تُغيّر `app_config.dart`** — يحتوي على مفاتيح API حساسة.
@@ -268,3 +281,50 @@ UI (Screen) → Provider (State) → Service (Logic) → Firebase/API/Hive
 - القولون العصبي (IBS)
 - مرض السكري (Diabetes)
 - دايت عام (General Diet)
+
+---
+
+## 💬 Chat System Architecture
+
+### ChatSession Model Fields
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | String | Timestamp-based unique ID |
+| `title` | String | Auto-generated from first user message (max 40 chars) |
+| `messages` | `List<Map<String, dynamic>>` | UI messages `{role, text, imagePath, isError, hasRetry}` |
+| `conversationHistory` | `List<Map<String, String>>` | API context (role, text) |
+| `sessionType` | `SessionType` | `text` \| `image` \| `pdf` \| `mixed` |
+| `lastMessagePreview` | String | Latest AI response truncated to 70 chars |
+| `isPinned` | bool | Pinned sessions appear first in drawer |
+| `tags` | `List<String>` | Classification tags (e.g. طب، تغذية) |
+| `messageCount` | int (computed) | Count of user messages only |
+
+### ChatHistoryService Methods
+| Method | Description |
+|--------|-------------|
+| `getAllSessions()` | Returns all sessions sorted: pinned first → newest |
+| `getPinnedSessions()` | Returns only pinned sessions |
+| `getSessionById(id)` | Fetch one session by ID |
+| `searchSessions(query)` | Search by title + preview + tags |
+| `getSessionCount()` | Total count of saved sessions |
+| `saveSession(session)` | Save/update + enforce 50-session limit |
+| `togglePin(sessionId)` | Toggle isPinned flag |
+| `deleteSession(id)` | Delete single session |
+| `deleteSessions(ids)` | Batch delete |
+| `clearAllSessions({keepPinned})` | Clear all (optionally keep pinned) |
+| `exportSessionAsText(session)` | Format session as formatted Arabic text |
+
+### Chat Screen UX Rules
+- **RTL alignment:** User messages → `Alignment.centerRight`, AI messages → `Alignment.centerLeft`
+- **Typing Indicator:** `_TypingDotsIndicator` — 3 animated dots using `sin()` wave with staggered delay
+- **Retry on Error:** `_handleError(msg, retryAction: _sendMessage)` → shows SnackBar with '🔄 إعادة المحاولة' button (6 sec duration)
+- **Long Press to Copy:** Any message text can be copied via `Clipboard.setData` on long press
+- **Session Badge:** AppBar history button shows red badge with session count (99+ cap)
+- **Pin Toggle:** PopupMenu in drawer offers pin/unpin per session
+- **AI Label:** Always use `Groq AI (Llama 3.3)` — never ChatGPT/GPT-4o
+- **Max Sessions:** 50 sessions (oldest non-pinned auto-deleted via `_enforceSessionLimit`)
+
+### Groq AI Models Used
+- **Text chat:** `llama-3.3-70b-versatile` via `OpenAiService.sendTextMessage()`
+- **Image analysis:** `llama-3.2-11b-vision-preview` via `OpenAiService.analyzeImage()`
+- **PDF analysis:** `llama-3.3-70b-versatile` via `OpenAiService.analyzePdfText()`

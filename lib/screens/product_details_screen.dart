@@ -1,3 +1,19 @@
+// ============================================================
+// : screens/product_details_screen.dart
+// :     
+// : Screen Layer         
+//
+//      
+//   1.        .
+//   2.    (     )   .
+//   3.       .
+//   4.       .
+//   5.         (CartProvider).
+//   6.     (ReviewsSection).
+//
+//    :
+//    CustomScrollView  SliverAppBar         (Positioned)   .
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -50,7 +66,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تمت إضافة $_quantity قطعة للسلة 🛒',
+        content: Text('تمت إضاة $_quantity قطعة للسلة 🛒',
           style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
         backgroundColor: kPrimaryColor,
         duration: const Duration(seconds: 3),
@@ -69,7 +85,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final product = widget.product;
 
-    // ميزات صحية بناءً على الوصف
+    // ميزات صحية بناءً على الوص
     final features = _extractFeatures(product.description);
 
     return Scaffold(
@@ -108,7 +124,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                     child: _circleButton(
                       icon: Icons.share_rounded,
                       onTap: () => Share.share(
-                        'اكتشف ${product.name} بـ ${product.price} د.ل على تطبيق غذائي دوائي!'),
+                        'اكتش ${product.name} بـ ${product.price} د.ل على تطبيق غذائي دوائي!'),
                       isDark: isDark,
                     ),
                   ),
@@ -129,7 +145,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                             child: const Icon(Icons.shopping_bag_outlined, size: 80, color: Colors.grey),
                           ),
                         ),
-                        // تدرج في الأسفل
+                        // تدرج ي الأسل
                         Positioned.fill(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -247,8 +263,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                           const SizedBox(height: 24),
                         ],
 
-                        // ─── الوصف ───
-                        Text('الوصف',
+                        // ─── الوص ───
+                        Text('الوص',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold,
                             fontFamily: 'Tajawal',
                             color: isDark ? Colors.white : const Color(0xFF111827))),
@@ -291,7 +307,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                                     Text(
                                       product.description.contains('خالي من')
                                         ? 'هذا المنتج مثالي لحالتك الصحية ويمنع تهيج المعدة.'
-                                        : 'منتج فُحص وصُنِّف صحياً آمناً. استخدمه باعتدال.',
+                                        : 'منتج حص وصنّ صحياً آمناً. استخدمه باعتدال.',
                                       style: const TextStyle(color: Colors.white70, fontSize: 12,
                                         height: 1.5, fontFamily: 'Tajawal'),
                                     ),
@@ -319,7 +335,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
             ],
           ),
 
-          // ─── شريط الإضافة السفلي ───
+          // ─── شريط الإضاة السلي ───
           Positioned(
             bottom: 0, left: 0, right: 0,
             child: Container(
@@ -334,7 +350,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
               ),
               child: Row(
                 children: [
-                  // ── التحكم في الكمية ──
+                  // ── التحكم ي الكمية ──
                   Container(
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF4F6F8),
@@ -357,14 +373,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                     ),
                   ),
                   const SizedBox(width: 14),
-                  // ── زر الإضافة ──
+                  // ── زر الإضاة ──
                   Expanded(
                     child: ScaleTransition(
                       scale: _addScale,
                       child: ElevatedButton.icon(
                         onPressed: _addToCart,
                         icon: const Icon(Icons.shopping_cart_rounded, color: Colors.white, size: 20),
-                        label: Text('أضف إلى السلة • ${(product.price * _quantity).toStringAsFixed(1)} د.ل',
+                        label: Text('أض إلى السلة • ${(product.price * _quantity).toStringAsFixed(1)} د.ل',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold,
                             fontFamily: 'Tajawal', fontSize: 13)),
                         style: ElevatedButton.styleFrom(
@@ -434,13 +450,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   List<(String, String)> _extractFeatures(String desc) {
     final List<(String, String)> features = [];
     if (desc.contains('خالي من الجلوتين') || desc.contains('gluten')) {
-      features.add(('🌾', 'خالٍ من\nالجلوتين'));
+      features.add(('🌾', 'خال من\nالجلوتين'));
     }
-    if (desc.contains('ألياف') || desc.contains('fiber')) {
-      features.add(('🥦', 'غني\nبالألياف'));
+    if (desc.contains('أليا') || desc.contains('fiber')) {
+      features.add(('🥦', 'غني\nبالأليا'));
     }
     if (desc.contains('معدة') || desc.contains('هضم') || desc.contains('القولون')) {
-      features.add(('🫁', 'لطيف على\nالمعدة'));
+      features.add(('', 'لطي على\nالمعدة'));
     }
     if (desc.contains('طبيعي') || desc.contains('عضوي') || desc.contains('natural')) {
       features.add(('🌿', 'مكونات\nطبيعية'));
@@ -448,10 +464,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     if (desc.contains('بروتين') || desc.contains('protein')) {
       features.add(('💪', 'غني\nبالبروتين'));
     }
-    // إذا لم يجد شيئاً، أضف ميزات افتراضية
+    // إذا لم يجد شيئاً، أض ميزات اتراضية
     if (features.isEmpty) {
       features.addAll([
-        ('✅', 'تم\nفحصه'),
+        ('✅', 'تم\nحصه'),
         ('🌿', 'مكونات\nطبيعية'),
         ('💊', 'مكملات\n100%'),
       ]);

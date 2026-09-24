@@ -1,3 +1,6 @@
+// ============================================================
+// File: screens/recipe_details_screen.dart
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -46,7 +49,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تمت إضافة الوصفة للمفضلة ❤️', style: TextStyle(fontFamily: 'Tajawal')), 
+            content: Text('تمت إضاة الوصة للمضلة ', style: TextStyle(fontFamily: 'Tajawal')), 
             backgroundColor: Color(0xFF1E6F5C), 
             duration: Duration(seconds: 2)
           ),
@@ -57,7 +60,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تم إزالة الوصفة من المفضلة 🗑️', style: TextStyle(fontFamily: 'Tajawal')), 
+            content: Text('تم إزالة الوصة من المضلة 🗑', style: TextStyle(fontFamily: 'Tajawal')), 
             backgroundColor: Colors.grey, 
             duration: Duration(seconds: 2)
           ),
@@ -96,7 +99,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
               IconButton(
                 icon: const Icon(Icons.share),
                 onPressed: () {
-                  Share.share('شاهد هذه الوصفة الصحية الرائعة من تطبيق غذائي دوائي: ${widget.recipe.title}\nالسعرات: ${widget.recipe.calories} سعرة\n\nحمل التطبيق الآن!');
+                  Share.share('شاهد هذه الوصة الصحية الرائعة من تطبيق غذائي دوائي: ${widget.recipe.title}\nالسعرات: ${widget.recipe.calories} سعرة\n\nحمل التطبيق الآن!');
                 },
               ),
             ],
@@ -133,7 +136,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                     children: [
                       _buildInfoColumn(Icons.local_fire_department, '${widget.recipe.calories}', 'سعرة', Colors.orange),
                       _buildInfoColumn(Icons.timer, '${widget.recipe.prepTime}', 'دقيقة', Colors.blue),
-                      _buildInfoColumn(Icons.restaurant, widget.recipe.category, 'تصنيف', Colors.green),
+                      _buildInfoColumn(Icons.restaurant, widget.recipe.category, 'تصني', Colors.green),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -146,7 +149,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (widget.recipe.ingredients.isEmpty)
-                    const Text('لا توجد مقادير متوفرة حالياً.', style: TextStyle(fontSize: 16))
+                    const Text('لا توجد مقادير متورة حالياً.', style: TextStyle(fontSize: 16))
                   else
                     ...widget.recipe.ingredients.map((ingredient) => Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -170,7 +173,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                   ),
                   const SizedBox(height: 10),
                   if (widget.recipe.instructions.isEmpty)
-                    const Text('لا توجد خطوات متوفرة لهذه الوصفة.', style: TextStyle(fontSize: 16, color: Colors.grey))
+                    const Text('لا توجد خطوات متورة لهذه الوصة.', style: TextStyle(fontSize: 16, color: Colors.grey))
                   else
                     ...widget.recipe.instructions.asMap().entries.map((entry) {
                       int stepNumber = entry.key + 1;
@@ -196,7 +199,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                   const Divider(),
                   const SizedBox(height: 10),
 
-                  // 🌟 قسم نصيحة غذاؤك دواؤك الاحترافي 🌟
+                  // 🌟 قسم نصيحة غذاؤك دواؤك الاحتراي 🌟
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -245,7 +248,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
-                                  hasWarning ? 'تنبيه صحي هام ⚠️' : 'نصيحة الخبير الصحي 🩺',
+                                  hasWarning ? 'تنبيه صحي هام ⚠' : 'نصيحة الخبير الصحي 🩺',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 18,
@@ -258,7 +261,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                             const SizedBox(height: 15),
                             Text(
                               hasWarning 
-                                ? 'حذر! هذه الوصفة قد تحتوي على (${matchedTriggers.join("، ")}) والتي حددتها كمثيرات لتعبك. يرجى استبدالها أو الحذر عند تناولها.'
+                                ? 'حذر! هذه الوصة قد تحتوي على (${matchedTriggers.join("، ")}) والتي حددتها كمثيرات لتعبك. يرجى استبدالها أو الحذر عند تناولها.'
                                 : (widget.recipe.advice ?? 'هذه الوجبة مثالية لحالتك الصحية (${health.condition}) ومعدّة لتكون سهلة الهضم ومريحة للمعدة.'),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -286,7 +289,7 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                           }
                         },
                         icon: const Icon(Icons.open_in_new, color: kPrimaryColor),
-                        label: const Text('عرض المصدر الأصلي للوصفة', style: TextStyle(color: kPrimaryColor, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
+                        label: const Text('عرض المصدر الأصلي للوصة', style: TextStyle(color: kPrimaryColor, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: kPrimaryColor),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -304,13 +307,13 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
                         Provider.of<HealthProvider>(context, listen: false).addCalories(widget.recipe.calories);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('تمت إضافة ${widget.recipe.calories} سعرة حرارية لعداد اليوم! 💪', style: const TextStyle(fontFamily: 'Tajawal')),
+                            content: Text('تمت إضاة ${widget.recipe.calories} سعرة حرارية لعداد اليوم! 💪', style: const TextStyle(fontFamily: 'Tajawal')),
                             backgroundColor: Colors.green,
                           ),
                         );
                       },
                       icon: const Icon(Icons.check_circle_outline, color: Colors.white),
-                      label: const Text('تناولت هذه الوجبة 🍽️', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white, fontFamily: 'Tajawal')),
+                      label: const Text('تناولت هذه الوجبة ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white, fontFamily: 'Tajawal')),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.orange,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),

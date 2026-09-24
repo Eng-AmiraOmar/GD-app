@@ -15,8 +15,8 @@
 | `uid`       | `string`    | Firebase Auth UID (Document ID)| ✅       |
 | `name`      | `string`    | اسم المستخدم                   | ✅       |
 | `email`     | `string`    | البريد الإلكتروني               | ✅       |
-| `phone`     | `string?`   | رقم الهاتف                     | ❌       |
-| `photoUrl`  | `string?`   | رابط صورة الملف الشخصي          | ❌       |
+| `phone`     | `string?`   | رقم الهاتف                     |        |
+| `photoUrl`  | `string?`   | رابط صورة الملف الشخصي          |        |
 | `createdAt` | `timestamp` | تاريخ إنشاء الحساب              | ✅       |
 
 **Sub-collections under each user:**

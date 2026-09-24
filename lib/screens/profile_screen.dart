@@ -1,3 +1,18 @@
+// ============================================================
+// : screens/profile_screen.dart
+// :     
+// : Screen Layer     
+//
+//      
+//   1.    (     ).
+//   2.     (   ).
+//   3.       ImgBB   Firebase.
+//   4.       (     ).
+//   5.    .
+//
+//    :
+//    CustomScrollView         ( )   HealthProvider.
+// ============================================================
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -94,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setModalState(() => _isUploadingImage = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('فشل رفع الصورة، تحقق من اتصالك')));
+          const SnackBar(content: Text('شل رع الصورة، تحقق من اتصالك')));
       }
     }
   }
@@ -132,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         () => _pickAndUploadImage(ImageSource.camera, setModalState)),
                       _buildUploadButton(Icons.photo_library_rounded, 'المعرض',
                         () => _pickAndUploadImage(ImageSource.gallery, setModalState)),
-                      _buildUploadButton(Icons.delete_outline_rounded, 'حذف', () async {
+                      _buildUploadButton(Icons.delete_outline_rounded, 'حذ', () async {
                         final user = FirebaseAuth.instance.currentUser;
                         if (user != null) {
                           setModalState(() => _isUploadingImage = true);
@@ -189,7 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 25),
                 TextFormField(
                   controller: _nameController,
-                  validator: (v) => (v == null || v.trim().length < 3) ? 'الاسم يجب 3 أحرف على الأقل' : null,
+                  validator: (v) => (v == null || v.trim().length < 3) ? 'الاسم يجب 3 أحر على الأقل' : null,
                   decoration: _inputDec('الاسم الكامل', Icons.person_rounded),
                 ),
                 const SizedBox(height: 15),
@@ -197,7 +212,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   validator: _validateLibyanPhone,
-                  decoration: _inputDec('رقم الهاتف (اختياري)', Icons.phone_android_rounded),
+                  decoration: _inputDec('رقم الهات (اختياري)', Icons.phone_android_rounded),
                 ),
                 const SizedBox(height: 15),
                 StatefulBuilder(
@@ -239,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: kPrimaryColor,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    child: const Text('حفظ التغييرات',
+                    child: const Text('حظ التغييرات',
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
                   ),
                 ),
@@ -369,9 +384,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildMenuCard([
                     _menuTile(Icons.person_outline_rounded, 'البيانات الشخصية', 'تحديث معلوماتك الشخصية',
                       () => _showEditProfileSheet()),
-                    _menuTile(Icons.health_and_safety_outlined, 'الهدف الصحي', 'إدارة هدفك وخطتك الغذائية',
+                    _menuTile(Icons.health_and_safety_outlined, 'الهد الصحي', 'إدارة هدك وخطتك الغذائية',
                       () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthOnboardingScreen()))),
-                    _menuTile(Icons.favorite_outline_rounded, 'المفضلة', 'الوصفات المحفوظة',
+                    _menuTile(Icons.favorite_outline_rounded, 'المضلة', 'الوصات المحوظة',
                       () => Navigator.pushNamed(context, '/favorites')),
                     _menuTile(Icons.settings_outlined, 'الإعدادات', 'الإشعارات والخصوصية واللغة',
                       () => Navigator.pushNamed(context, '/settings'), isLast: true),
@@ -383,11 +398,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _buildMenuCard([
                     _menuTile(Icons.history_edu_outlined, 'سجل الأعراض', 'تتبع أعراضك الصحية',
                       () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SymptomsScreen()))),
-                    _menuTile(Icons.restaurant_outlined, 'مفكرة الطعام', 'يومية طعامك ومشروباتك',
+                    _menuTile(Icons.restaurant_outlined, 'مكرة الطعام', 'يومية طعامك ومشروباتك',
                       () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FoodDiaryScreen()))),
                     _menuTile(Icons.bar_chart_rounded, 'لوحة البيانات', 'إحصائيات وتقارير صحية',
                       () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthDashboardScreen()))),
-                    _menuTile(Icons.picture_as_pdf_outlined, 'تقرير طبي PDF', 'تحميل ملفك الصحي',
+                    _menuTile(Icons.picture_as_pdf_outlined, 'تقرير طبي PDF', 'تحميل ملك الصحي',
                       () => PdfService().generateDoctorReport(health), isLast: true),
                   ], isDark),
 
@@ -438,7 +453,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => Navigator.pushNamed(context, '/settings'),
                 icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 22),
               ),
-              const Text('الملف الشخصي',
+              const Text('المل الشخصي',
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold,
                   fontSize: 18, fontFamily: 'Tajawal')),
               IconButton(
@@ -525,13 +540,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          Expanded(child: _statItem('🏆', '${health.level}', 'المستوى', Colors.amber)),
+          Expanded(child: _statItem('', '${health.level}', 'المستوى', Colors.amber)),
           _divider(),
           Expanded(child: _statItem('🔥', '${health.streakDays}', 'يوم متتالي', Colors.deepOrange)),
           _divider(),
           Expanded(child: _statItem('💚', '${hPct.toInt()}%', 'التزامك', kPrimaryColor)),
           _divider(),
-          Expanded(child: _statItem('⭐', '${health.points}', 'نقطة', Colors.purple)),
+          Expanded(child: _statItem('', '${health.points}', 'نقطة', Colors.purple)),
         ],
       ),
     );
@@ -629,7 +644,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('تسجيل الخروج', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
-        content: const Text('هل أنت متأكد من رغبتك في الخروج؟', style: TextStyle(fontFamily: 'Tajawal')),
+        content: const Text('هل أنت متأكد من رغبتك ي الخروج؟', style: TextStyle(fontFamily: 'Tajawal')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           TextButton(onPressed: () => Navigator.pop(ctx, true),

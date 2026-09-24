@@ -1,3 +1,17 @@
+// ============================================================
+// : screens/cart_screen.dart
+// :    
+// : Screen Layer       
+//
+//      
+//   1.      CartProvider.
+//   2.     (/)   .
+//   3.    .
+//   4.       (CheckoutScreen).
+//
+//    :
+//    ListView       Provider.
+// ============================================================
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/cart_provider.dart';
@@ -34,7 +48,7 @@ class CartScreen extends StatelessWidget {
                       .moveY(begin: -8, end: 8, duration: 1500.ms, curve: Curves.easeInOut)
                       .shimmer(duration: 2000.ms, color: Colors.white54),
                   const SizedBox(height: 15),
-                  const Text('سلتك فارغة حالياً.\nابدأ التسوق من المتاجر الصحية!', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const Text('سلتك ارغة حالياً.\nابدأ التسوق من المتاجر الصحية!', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, color: Colors.grey)),
                 ],
               ),
             )
@@ -110,15 +124,15 @@ class CartScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       _buildReviewRow('عدد المنتجات:', '${cart.items.length}', Colors.grey[700]!),
-                      _buildReviewRow('المجموع الفرعي:', '${cart.totalAmount.toStringAsFixed(2)} د.ل', Colors.grey[700]!),
-                      _buildReviewRow('التوصيل:', 'يحدد في الخطوة التالية', Colors.blue),
+                      _buildReviewRow('المجموع الرعي:', '${cart.totalAmount.toStringAsFixed(2)} د.ل', Colors.grey[700]!),
+                      _buildReviewRow('التوصيل:', 'يحدد ي الخطوة التالية', Colors.blue),
                       const Divider(height: 20),
                       _buildReviewRow('الإجمالي النهائي:', '${cart.totalAmount.toStringAsFixed(2)} د.ل', kPrimaryColor, isBold: true),
                     ],
                   ),
                 ),
 
-                // 🌟 زر الانتقال للدفع 🌟
+                // 🌟 زر الانتقال للدع 🌟
                 Padding(
                   padding: const EdgeInsets.fromLTRB(25, 0, 25, 25),
                   child: SafeArea(
@@ -135,7 +149,7 @@ class CartScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                           elevation: 5,
                         ),
-                        child: const Text('مراجعة الدفع والتوصيل ➔', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
+                        child: const Text('مراجعة الدع والتوصيل ➔', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
                       ),
                     ),
                   ),

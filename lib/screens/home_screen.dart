@@ -1,3 +1,19 @@
+// ============================================================
+// الملف: screens/home_screen.dart
+// الوظيفة: الشاشة الرئيسية للتطبيق (لوحة القيادة)
+// المكانة: Screen Layer — قلب التطبيق وواجهته الأساسية
+//
+// 🎯 ما الذي يفعله هذا الملف؟
+//   1. يُدير التنقل بين الصفحات الرئيسية الـ 5 (BottomNavigationBar).
+//   2. يعرض لوحة تحكم صحية (الماء، السعرات، تقييم الحالة).
+//   3. يُشغِّل أنيميشن احتفالي (Confetti) عند تحقيق هدف صحي.
+//   4. يعرض قائمة جانبية (Drawer) مليئة بأدوات متقدمة.
+//   5. يجلب ويعرض وصفات مقترحة بناءً على حالة المستخدم الصحية.
+//
+// 🔍 تصميم هذه الشاشة (StatefulWidget):
+//   لأنها تدير `_selectedIndex` وتستمع لتحديثات `HealthProvider`.
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -20,8 +36,6 @@ import 'stores_screen.dart';
 import 'all_products_screen.dart';
 import 'libyan_food_screen.dart';
 import 'all_recipes_screen.dart';
-import 'search_products_screen.dart';
-import 'barcode_scanner_screen.dart';
 import 'healthy_alternatives_screen.dart';
 import 'favorites_screen.dart';
 import 'store_categories_screen.dart';
@@ -43,6 +57,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // ============================================================
+  // BLOCK 1: المتغيرات
+  //
+  // 🔍 _selectedIndex: يحدد أي صفحة معروضة في BottomNavigationBar
+  // 🔍 _confettiController: يتحكم في أنيميشن القصاصات الورقية (احتفال)
+  // 🔍 _lastWater / _lastCalories: يتتبع القيم السابقة لمعرفة متى نحتفل
+  // 🔍 _recipesFuture:
+  //   لماذا Future nullable بدلاً من استدعاء API مباشرة في الـ UI؟
+  //   لمنع إعادة استدعاء الـ API في كل مرة يتم فيها بناء الشاشة (rebuild).
+  //   هذا يوفر باقة الإنترنت ويُسرع التطبيق جداً.
+  // ============================================================
   int _selectedIndex = 0;
   static const kPrimaryColor = Color(0xFF1E6F5C);
   static const kBackgroundColor = Color(0xFFF8F9FA);
@@ -51,10 +76,18 @@ class _HomeScreenState extends State<HomeScreen> {
   int _lastWater = 0;
   int _lastCalories = 0;
 
-  // ✅ nullable بدل late — يمنع LateInitializationError في أول frame
+  // nullable بدل late — يمنع LateInitializationError في أول frame
   Future<List<Recipe>>? _recipesFuture;
   HealthProvider? _healthProvider;
 
+  // ============================================================
+  // BLOCK 2: initState() — إعداد الشاشة
+  //
+  // 🔍 WidgetsBinding.instance.addPostFrameCallback:
+  //   يُنفذ الكود المكتوب بداخله مرة واحدة فقط *بعد* رسم الشاشة لأول مرة.
+  //   نستخدمه هنا لأننا نحتاج الوصول لـ context (Provider) ولا يمكننا
+  //   فعل ذلك بشكل مباشر داخل initState قبل بناء الشاشة.
+  // ============================================================
   @override
   void initState() {
     super.initState();
@@ -65,20 +98,28 @@ class _HomeScreenState extends State<HomeScreen> {
       _lastWater = health.waterIntake;
       _lastCalories = health.caloriesIntake;
 
-      // ✅ إصلاح FutureBuilder: نجلب الوصفات مرة واحدة هنا
+      // جلب الوصفات مرة واحدة وحفظها في المتغير المستقبلي
       _recipesFuture = ApiService().getSafeRecipes(diet: health.condition);
 
-      // ✅ إصلاح Memory Leak: نحفظ مرجع الـ provider لنتمكن من إزالة الـ listener لاحقاً
+      // الاستماع لتحديثات الصحة لتشغيل الأنيميشن عند تحقيق الهدف
       health.addListener(_onHealthUpdate);
     });
   }
 
+  // ============================================================
+  // BLOCK 3: _onHealthUpdate() — مراقبة الأهداف الصحية
+  //
+  // 🔍 كيف نعرف أن المستخدم حقق هدفه للتو؟
+  //   إذا كانت القيمة الحالية (waterIntake) >= الهدف
+  //   والقيمة السابقة (_lastWater) < الهدف
+  //   بهذه الطريقة لا نحتفل في كل مرة يُسجل فيها ماء بعد تجاوز الهدف.
+  // ============================================================
   void _onHealthUpdate() {
     if (!mounted) return;
     
     final health = Provider.of<HealthProvider>(context, listen: false);
     if (health.waterIntake >= health.targetWater && _lastWater < health.targetWater) {
-      _confettiController.play();
+      _confettiController.play(); // تشغيل الاحتفال 🎉
     }
     if (health.caloriesIntake >= health.targetCalories && _lastCalories < health.targetCalories) {
       _confettiController.play();
@@ -87,14 +128,40 @@ class _HomeScreenState extends State<HomeScreen> {
     _lastCalories = health.caloriesIntake;
   }
 
+  // ============================================================
+  // BLOCK 4: dispose() — تنظيف الذاكرة
+  //
+  // ⚠️ مهم جداً (Memory Leak Fix):
+  //   _healthProvider?.removeListener(_onHealthUpdate)
+  //   إذا لم نُزِل المستمع، فإن الـ Provider سيستمر في محاولة استدعاء
+  //   الدالة حتى لو تم إغلاق HomeScreen → هذا يُسبب Crash.
+  // ============================================================
   @override
   void dispose() {
-    // ✅ إصلاح Memory Leak: إزالة الـ listener عند إغلاق/تدمير الشاشة
-    _healthProvider?.removeListener(_onHealthUpdate);
+    _healthProvider?.removeListener(_onHealthUpdate); // إزالة المستمع
     _confettiController.dispose();
     super.dispose();
   }
 
+  // ============================================================
+  // BLOCK 5: build() — بناء الهيكل الأساسي للرئيسية
+  //
+  // 🔍 List<Widget> _bottomPages:
+  //   هذه قائمة الشاشات المرتبطة بشريط التنقل السفلي.
+  //   _selectedIndex (من 0 إلى 4) يُحدد أي شاشة نرى في الـ body.
+  //
+  // 🔍 Stack:
+  //   نضع ConfettiWidget فوق Scaffold لكي تتساقط القصاصات فوق
+  //   كل العناصر في الشاشة.
+  //
+  // 🔍 Scaffold:
+  //   - drawer: القائمة الجانبية المليئة بالخيارات
+  //   - appBar: الشريط العلوي (يُعرض فقط في الرئيسية، الشاشات
+  //             الأخرى لها أشرطتها الخاصة).
+  //   - body: الشاشة الحالية من _bottomPages
+  //   - bottomNavigationBar: شريط التنقل السفلي المخصص _buildAnimatedNavBar
+  //   - floatingActionButton: زر الدردشة مع الذكاء الاصطناعي (اسأل طبيبك)
+  // ============================================================
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -103,57 +170,75 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // الصفحات الـ 5 لشريط التنقل
     final List<Widget> _bottomPages = [
-      _buildHomeContent(context, kPrimaryColor, userName),
-      const StoreCategoriesScreen(),
-      const AllRecipesScreen(isTab: true),
-      const CartScreen(),
-      const ProfileScreen(),
+      _buildHomeContent(context, kPrimaryColor, userName), // الرئيسية 0
+      const StoreCategoriesScreen(),                         // المتجر 1
+      const AllRecipesScreen(isTab: true),                   // الوصفات 2
+      const CartScreen(),                                    // السلة 3
+      const ProfileScreen(),                                 // حسابي 4
     ];
 
     return Stack(
       children: [
         Scaffold(
-          resizeToAvoidBottomInset: false,
+          resizeToAvoidBottomInset: false, // لا ترفع الشاشة عند ظهور الكيبورد
           backgroundColor: isDark ? AppColors.darkBackground : kBackgroundColor,
-      drawer: _buildPremiumDrawer(context, userName, userEmail, l10n, isDark),
-      appBar: _selectedIndex == 0 ? AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        title: _buildAppLogo(size: 26),
-        actions: [
-          IconButton(icon: Icon(Icons.notifications_active_outlined, color: kPrimaryColor), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationsScreen()))),
-          IconButton(icon: Icon(Icons.favorite_border_rounded, color: kPrimaryColor), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const FavoritesScreen()))),
-          const SizedBox(width: 8),
-        ],
-      ) : null,
-      body: _bottomPages[_selectedIndex],
-      bottomNavigationBar: _buildAnimatedNavBar(context, isDark, l10n),
-      floatingActionButton: _selectedIndex == 0 ? FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ChatScreen())),
-        backgroundColor: kPrimaryColor,
-        elevation: 6,
-        icon: const Icon(Icons.psychology_rounded, color: Colors.white),
-        label: const Text('اسأل طبيبك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
-      ) : null,
-    ),
-    Align(
-      alignment: Alignment.topCenter,
-      child: ConfettiWidget(
-        confettiController: _confettiController,
-        blastDirection: pi / 2,
-        maxBlastForce: 5,
-        minBlastForce: 2,
-        emissionFrequency: 0.05,
-        numberOfParticles: 50,
-        gravity: 0.1,
-      ),
-    ),
+          drawer: _buildPremiumDrawer(context, userName, userEmail, l10n, isDark),
+          appBar: _selectedIndex == 0 ? AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            centerTitle: false,
+            title: _buildAppLogo(size: 26),
+            actions: [
+              IconButton(icon: Icon(Icons.notifications_active_outlined, color: kPrimaryColor), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationsScreen()))),
+              IconButton(icon: Icon(Icons.favorite_border_rounded, color: kPrimaryColor), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const FavoritesScreen()))),
+              const SizedBox(width: 8),
+            ],
+          ) : null, // AppBar مخصص يظهر في الشاشة الأولى فقط
+          body: _bottomPages[_selectedIndex], // تبديل المحتوى حسب الـ index
+          bottomNavigationBar: _buildAnimatedNavBar(context, isDark, l10n),
+          floatingActionButton: _selectedIndex == 0 ? FloatingActionButton.extended(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ChatScreen())),
+            backgroundColor: kPrimaryColor,
+            elevation: 6,
+            icon: const Icon(Icons.psychology_rounded, color: Colors.white),
+            label: const Text('اسأل طبيبك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
+          ) : null,
+        ),
+        // أنيميشن الاحتفال (فوق الشاشة)
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConfettiWidget(
+            confettiController: _confettiController,
+            blastDirection: pi / 2, // للأسفل (90 درجة)
+            maxBlastForce: 5,
+            minBlastForce: 2,
+            emissionFrequency: 0.05,
+            numberOfParticles: 50,
+            gravity: 0.1,
+          ),
+        ),
       ],
     );
   }
 
+  // ============================================================
+  // BLOCK 6: _buildAnimatedNavBar() — شريط التنقل السفلي المخصص
+  //
+  // 🔍 لماذا نصممه بأنفسنا بدلاً من BottomNavigationBar الجاهز؟
+  //   1. تصميم عائم (Floating) بزوايا مستديرة (borderRadius).
+  //   2. أنيميشن قفز (translationValues) عند التحديد.
+  //   3. إمكانية عرض شارة صغيرة (Badge) حمراء لعدد عناصر السلة.
+  //
+  // 🔍 Consumer<CartProvider>:
+  //   يستمع لـ CartProvider ويُحدِّث الـ Widget الخاص بالسلة
+  //   فقط (دون إعادة بناء الشاشة كلها) عندما يُضيف المستخدم عنصراً.
+  //
+  // 🔍 AnimatedContainer:
+  //   يتحرك صعوداً (translationValues(0, -4, 0)) عندما يكون
+  //   العنصر هو الـ isSelected بسلاسة تامة.
+  // ============================================================
   Widget _buildAnimatedNavBar(BuildContext context, bool isDark, AppLocalizations l10n) {
     final items = [
       _NavItem(icon: Icons.home_filled, label: l10n.home),
@@ -165,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SafeArea(
       child: Container(
-        margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+        margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16), // هوامش لجعله عائماً
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : Colors.white,
@@ -179,84 +264,92 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         child: Consumer<CartProvider>(
-        builder: (context, cart, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(items.length, (i) {
-            final item = items[i];
-            final isSelected = _selectedIndex == i;
-            return Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _selectedIndex = i),
-                behavior: HitTestBehavior.opaque,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutBack,
-                        transform: isSelected ? Matrix4.translationValues(0, -4, 0) : Matrix4.identity(),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isSelected ? kPrimaryColor : Colors.transparent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: isSelected ? kPrimaryColor.withOpacity(0.5) : Colors.transparent,
-                              blurRadius: 10,
-                              offset: const Offset(0, 5),
-                            )
-                          ],
-                        ),
-                        child: item.isCart && cart.itemCount > 0
-                          ? Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Icon(item.icon, color: isSelected ? Colors.white : Colors.grey, size: 24),
-                                Positioned(
-                                  right: -6, top: -6,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
-                                    child: Text('${cart.itemCount}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Icon(item.icon, color: isSelected ? Colors.white : Colors.grey, size: 24),
-                      ),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        transform: isSelected ? Matrix4.translationValues(0, -2, 0) : Matrix4.identity(),
-                        child: Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontFamily: 'Tajawal',
-                            color: isSelected ? kPrimaryColor : Colors.grey,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          builder: (context, cart, _) => Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(items.length, (i) {
+              final item = items[i];
+              final isSelected = _selectedIndex == i;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedIndex = i), // تغيير الصفحة
+                  behavior: HitTestBehavior.opaque,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // أيقونة قفازة وملونة عند التحديد
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack, // يرتد قليلاً عند القفز
+                          transform: isSelected ? Matrix4.translationValues(0, -4, 0) : Matrix4.identity(),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isSelected ? kPrimaryColor : Colors.transparent,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: isSelected ? kPrimaryColor.withOpacity(0.5) : Colors.transparent,
+                                blurRadius: 10,
+                                offset: const Offset(0, 5),
+                              )
+                            ],
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          child: item.isCart && cart.itemCount > 0
+                            ? Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(item.icon, color: isSelected ? Colors.white : Colors.grey, size: 24),
+                                  // الشارة الحمراء لعدد العناصر (Badge)
+                                  Positioned(
+                                    right: -6, top: -6,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                                      child: Text('${cart.itemCount}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Icon(item.icon, color: isSelected ? Colors.white : Colors.grey, size: 24),
                         ),
-                      ),
-                    ],
+                        // نص قفاز مع الأيقونة
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          transform: isSelected ? Matrix4.translationValues(0, -2, 0) : Matrix4.identity(),
+                          child: Text(
+                            item.label,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontFamily: 'Tajawal',
+                              color: isSelected ? kPrimaryColor : Colors.grey,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-
-
-  // --- NEW PREMIUM DRAWER (KEEPING THIS) ---
+  // ============================================================
+  // BLOCK 7: _buildPremiumDrawer() — القائمة الجانبية (Drawer)
+  //
+  // 🔍 تحتوي على جميع أقسام التطبيق الفرعية مقسمة لمجموعات.
+  // 🔍 AppConfig.adminEmail:
+  //   إذا كان إيميل المستخدم يساوي إيميل المسؤول المُعرّف في النظام،
+  //   يظهر له خيار "لوحة المسؤول". غير ذلك يُخفى.
+  // ============================================================
   Widget _buildPremiumDrawer(BuildContext context, String name, String email, AppLocalizations l10n, bool isDark) {
     return Drawer(
       backgroundColor: isDark ? AppColors.darkElevated : Colors.white,
@@ -365,26 +458,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- REVERTING TO CLASSIC HOME CONTENT ---
+  // ============================================================
+  // BLOCK 8: _buildHomeContent() — محتوى صفحة الرئيسية (index = 0)
+  //
+  // 🔍 RefreshIndicator:
+  //   يتيح تحديث الشاشة عند السحب للأسفل.
+  //   استدعينا Future.delayed(800ms) لإعطاء إحساس بالتحديث
+  //   ثم استدعينا setState({}) لفرض رسم الواجهة من جديد.
+  //
+  // 🔍 AlwaysScrollableScrollPhysics:
+  //   حتى لو كان المحتوى لا يملأ الشاشة، يظل قابلاً للسحب لكي يعمل
+  //   مؤشر الـ RefreshIndicator.
+  // ============================================================
   Widget _buildHomeContent(BuildContext context, Color primaryColor, String userName) {
     final l10n = AppLocalizations.of(context)!;
     return RefreshIndicator(
       color: kPrimaryColor,
       onRefresh: () async {
-        setState(() {});
-        await Future.delayed(const Duration(milliseconds: 800));
+        setState(() {}); // فرض إعادة البناء
+        await Future.delayed(const Duration(milliseconds: 800)); // محاكاة عملية جلب
       },
       child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(), // لضمان عمل السحب للأسفل
         child: Column(
           children: [
-            _buildTimeBasedGreeting(userName),
-            _buildTopBanner(context, l10n),
-            _buildStatCard(context, l10n),
+            _buildTimeBasedGreeting(userName),  // تحية مخصصة حسب الوقت
+            _buildTopBanner(context, l10n),     // بنر المنتجات
+            _buildStatCard(context, l10n),      // بطاقة السعرات والماء
             const SizedBox(height: 10),
-            _buildCategoryStrip(context, l10n),
-            _buildTipSection(context, l10n),
-            _buildSuggestedRecipes(context, l10n),
+            _buildCategoryStrip(context, l10n), // دوائر الأصناف الأفقية
+            _buildTipSection(context, l10n),    // نصيحة اليوم العشوائية
+            _buildSuggestedRecipes(context, l10n), // قائمة الوصفات المقترحة
             const SizedBox(height: 40),
           ],
         ),
@@ -602,10 +706,11 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
-             _buildCategoryCircle('ماسح المنتجات\nالذكي', Icons.qr_code_scanner_rounded, const Color(0xFFE8F5E9), () => Navigator.pushNamed(context, '/scanner')),
-               _buildCategoryCircle('مخطط\nالطهي', Icons.calendar_month_outlined, const Color(0xFFFFF3E0), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SmartPlannerScreen()))),
-               _buildCategoryCircle('وصفات\nسهلة', Icons.timer_outlined, const Color(0xFFFFF9C4), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AllRecipesScreen(title: 'وصفات سهلة وسريعة', category: 'easy')))),
-               _buildCategoryCircle('البديل\nالصحي', Icons.swap_horiz_rounded, const Color(0xFFE1F5FE), () => Navigator.push(context, MaterialPageRoute(builder: (context) => HealthyAlternativesScreen()))),
+              _buildCategoryCircle('ماسح المنتجات\nالذكي', Icons.qr_code_scanner_rounded, const Color(0xFFE8F5E9), () => Navigator.pushNamed(context, '/scanner')),
+              _buildCategoryCircle('أكلات\nليبية', Icons.soup_kitchen_rounded, const Color(0xFFFFEBEE), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LibyanFoodScreen()))),
+              _buildCategoryCircle('البديل\nالصحي', Icons.swap_horiz_rounded, const Color(0xFFE1F5FE), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const HealthyAlternativesScreen()))),
+              _buildCategoryCircle('مخطط\nالطهي', Icons.calendar_month_outlined, const Color(0xFFFFF3E0), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SmartPlannerScreen()))),
+              _buildCategoryCircle('وصفات\nسهلة', Icons.timer_outlined, const Color(0xFFFFF9C4), () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AllRecipesScreen(title: 'وصفات سهلة وسريعة', category: 'easy')))),
             ],
           ),
         ),

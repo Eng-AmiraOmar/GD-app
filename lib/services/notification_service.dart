@@ -123,6 +123,23 @@ class NotificationService {
       NotificationDetails(android: _defaultAndroidDetails);
 
   // ============================================================
+  // 🔔 إرسال إشعار فوري للتأكيد
+  // ============================================================
+  Future<void> showInstantNotification({
+    int id = 99,
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb) return;
+    await _plugin.show(
+      id,
+      title,
+      body,
+      _defaultDetails,
+    );
+  }
+
+  // ============================================================
   // 💧 1. جدولة تذكيرات الماء (بفترة مخصصة)
   // ============================================================
   Future<void> scheduleWaterReminders({

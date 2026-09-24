@@ -1,3 +1,19 @@
+// ============================================================
+// الملف: screens/health_onboarding_screen.dart
+// الوظيفة: استبيان لجمع بيانات المستخدم الصحية الأولية
+// المكانة: Screen Layer — شاشة إعداد الملف الصحي (Onboarding)
+//
+// 🎯 ما الذي يفعله هذا الملف؟
+//   1. يعرض استبياناً مقسماً على عدة صفحات (PageView).
+//   2. يجمع بيانات (الوزن، الطول، الأهداف، الحالة الصحية، الأعراض).
+//   3. يرسل هذه البيانات إلى HealthProvider لحفظها وحساب السعرات والماء.
+//   4. يُستخدم كخطوة أولى للمستخدم الجديد، ويمكن الرجوع إليه لتعديل البيانات.
+//
+// 🔍 تصميم هذه الشاشة:
+//   تستخدم PageView للتنقل بين الأسئلة بسلاسة.
+//   تستخدم TextEditingController للحقول النصية.
+// ============================================================
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/health_provider.dart';
@@ -10,10 +26,17 @@ class HealthOnboardingScreen extends StatefulWidget {
 }
 
 class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
+  // ============================================================
+  // BLOCK 1: المتغيرات وإعداد الصفحات
+  //
+  // 🔍 PageController: يتحكم في التمرير بين صفحات الاستبيان.
+  // 🔍 _currentPage: يتتبع رقم الصفحة الحالية لتحديث شريط التقدم.
+  // ============================================================
   final PageController _pageController = PageController();
   int _currentPage = 0;
   final int _totalPages = 5;
 
+  // Controllers للبيانات النصية (الوزن، الطول، العمر، إلخ)
   final TextEditingController _weightController = TextEditingController();
   final TextEditingController _targetWeightController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
@@ -21,6 +44,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
   final TextEditingController _otherConditionController = TextEditingController();
   final TextEditingController _ageController = TextEditingController();
   
+  // المتغيرات لحفظ الاختيارات من القوائم
   String _selectedGoal = 'الحفاظ على الوزن';
   String _selectedCondition = 'أخرى';
   String _selectedSeverity = 'متوسطة';
@@ -28,12 +52,14 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
   bool _hasFamilyHistory = false;
   bool _isLoading = false;
 
+  // خيارات الأهداف
   final List<Map<String, dynamic>> _goals = [
     {'title': 'إنقاص الوزن', 'icon': Icons.trending_down, 'color': Colors.blue},
     {'title': 'الحفاظ على الوزن', 'icon': Icons.monitor_weight, 'color': Colors.green},
     {'title': 'زيادة الوزن', 'icon': Icons.trending_up, 'color': Colors.orange},
   ];
 
+  // خيارات الحالات الصحية
   final List<String> _conditions = [
     'ارتجاع المريء (GERD)',
     'القولون العصبي (IBS)',
@@ -43,12 +69,20 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     'أخرى'
   ];
   
+  // خيارات الأعراض والمثيرات (Multi-select)
   final List<String> _allSymptoms = ['ألم معدة', 'انتفاخ', 'حموضة', 'غثيان', 'إسهال', 'إمساك'];
   final List<String> _selectedSymptoms = [];
   
   final List<String> _allTriggers = ['دهون', 'توابل', 'كافيين', 'بقوليات', 'حمضيات', 'حليب'];
   final List<String> _selectedTriggers = [];
 
+  // ============================================================
+  // BLOCK 2: initState() — تهيئة الشاشة
+  //
+  // 🔍 جلب البيانات السابقة:
+  //   إذا كان المستخدم قد أعد ملفه مسبقاً (isProfileSetup)،
+  //   نقوم بجلب البيانات من Provider وتعبئة الحقول بها ليتسنى له تعديلها.
+  // ============================================================
   @override
   void initState() {
     super.initState();
@@ -83,9 +117,15 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     super.dispose();
   }
 
+  // ============================================================
+  // BLOCK 3: وظائف التنقل (Next / Previous)
+  //
+  // 🔍 التحقق قبل الانتقال (Validation):
+  //   لا يسمح بالانتقال للصفحة التالية إذا لم يُدخل الوزن أو الطول (في الصفحة الأولى).
+  // ============================================================
   void _nextPage() {
     if (_currentPage < _totalPages - 1) {
-      // Basic validation
+      // تحقق أساسي
       if (_currentPage == 0 && (_weightController.text.isEmpty || _heightController.text.isEmpty)) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('يرجى إدخال الوزن والطول للمتابعة')));
         return;
@@ -95,8 +135,10 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
         return;
       }
 
+      // تمرير للصفحة التالية وأنيميشن
       _pageController.nextPage(duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
     } else {
+      // إذا كانت آخر صفحة، قم بحفظ البيانات
       _saveProfile();
     }
   }
@@ -105,10 +147,17 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     if (_currentPage > 0) {
       _pageController.previousPage(duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
     } else {
-      Navigator.pop(context);
+      Navigator.pop(context); // إذا كان في الصفحة الأولى، ارجع للشاشة السابقة
     }
   }
 
+  // ============================================================
+  // BLOCK 4: _saveProfile() — حفظ البيانات
+  //
+  // 🔍 إرسال البيانات للـ Provider:
+  //   يتم استدعاء setupProfile و updateMedicalProfile لحفظ البيانات
+  //   وإجراء الحسابات المطلوبة (السعرات والماء).
+  // ============================================================
   void _saveProfile() async {
     setState(() => _isLoading = true);
 
@@ -120,6 +169,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
 
       final healthProvider = Provider.of<HealthProvider>(context, listen: false);
       
+      // حفظ بيانات الجسم الأساسية
       await healthProvider.setupProfile(
         weight: weight,
         height: height,
@@ -129,6 +179,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
         gender: _selectedGender,
       );
 
+      // حفظ البيانات الطبية
       await healthProvider.updateMedicalProfile(
         condition: _selectedCondition,
         otherCondition: _otherConditionController.text,
@@ -156,6 +207,14 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     }
   }
 
+  // ============================================================
+  // BLOCK 5: بناء الواجهة (build)
+  //
+  // 🔍 يتكون من:
+  //   - _buildHeader: الشريط العلوي (شريط التقدم وزر الرجوع)
+  //   - PageView: المحتوى (يتنقل بين الـ 5 خطوات)
+  //   - _buildBottomControls: الزر السفلي (التالي / حفظ)
+  // ============================================================
   @override
   Widget build(BuildContext context) {
     const kPrimaryColor = Color(0xFF1E6F5C);
@@ -168,10 +227,11 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
           children: [
             _buildHeader(kPrimaryColor),
             
+            // محتوى الاستبيان
             Expanded(
               child: PageView(
                 controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(), // منع التمرير باللمس (يجب الضغط على الزر)
                 onPageChanged: (int page) => setState(() => _currentPage = page),
                 children: [
                   _buildStep1Biometrics(kPrimaryColor, isDark),
@@ -190,6 +250,12 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // ============================================================
+  // BLOCK 6: بناء أجزاء الشاشة الفرعية
+  //
+  // 🔍 _buildHeader: يرسم شريط التقدم الخطي (LinearProgressIndicator)
+  // 🔍 _buildStepX: كل دالة تبني شاشة من الشاشات الخمس للاستبيان
+  // ============================================================
   Widget _buildHeader(Color kPrimaryColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
@@ -211,6 +277,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
             ],
           ),
           const SizedBox(height: 20),
+          // شريط التقدم
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
@@ -230,6 +297,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // زر (التالي / حفظ) السفلي
   Widget _buildBottomControls(Color kPrimaryColor) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -267,6 +335,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // الخطوة 1: القياسات
   Widget _buildStep1Biometrics(Color primary, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
@@ -285,6 +354,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // الخطوة 2: الأهداف والعمر والجنس
   Widget _buildStep2Goal(Color primary, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
@@ -324,12 +394,13 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
           const SizedBox(height: 35),
           const Text('ما هو هدفك الأساسي؟', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
           const SizedBox(height: 15),
-          ..._goals.map((g) => _buildGoalCard(g, isDark, primary)),
+          ..._goals.map((g) => _buildGoalCard(g, isDark, primary)), // رسم كروت الأهداف
         ],
       ),
     );
   }
 
+  // الخطوة 3: الحالة الصحية (المرض)
   Widget _buildStep3Condition(Color primary, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
@@ -352,6 +423,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // الخطوة 4: الأعراض والمثيرات (Multi-Select)
   Widget _buildStep4Symptoms(Color primary, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
@@ -362,6 +434,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
           const SizedBox(height: 25),
           const Text('الأعراض الشائعة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 12),
+          // Wrap لعرض العناصر بجانب بعضها والنزول للسطر التالي إذا لم تكفِ المساحة
           Wrap(
             spacing: 10, runSpacing: 10,
             children: _allSymptoms.map((s) => _buildMultiSelectChip(s, _selectedSymptoms, primary, isDark)).toList(),
@@ -386,6 +459,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // الخطوة 5: الأدوية والتاريخ العائلي
   Widget _buildStep5Medications(Color primary, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(25),
@@ -428,6 +502,10 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // ============================================================
+  // BLOCK 7: Widgets فرعية (مساعدة في بناء الشاشات)
+  // ============================================================
+
   Widget _buildStepTitle(String title, String subtitle) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,6 +518,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
   }
 
   Widget _buildModernInput(String label, IconData icon, TextEditingController controller, bool isDark, {int? maxLines = 1}) {
+    // تحديد نوع لوحة المفاتيح بناءً على التسمية
     final isText = label.contains('أدوية') || label.contains('دواء') || label.contains('حالة') || label.contains('الأدوية');
     return TextField(
       controller: controller,
@@ -534,6 +613,7 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
     );
   }
 
+  // 🔍 FilterChip: زر يسمح بالاختيار المتعدد (يمكن اختيار أكثر من عرض)
   Widget _buildMultiSelectChip(String text, List<String> list, Color color, bool isDark) {
     final isSelected = list.contains(text);
     return FilterChip(
@@ -547,9 +627,9 @@ class _HealthOnboardingScreenState extends State<HealthOnboardingScreen> {
       onSelected: (bool selected) {
         setState(() {
           if (selected) {
-            list.add(text);
+            list.add(text); // إضافة للقائمة إذا تم اختياره
           } else {
-            list.remove(text);
+            list.remove(text); // إزالة من القائمة إذا تم إلغاء اختياره
           }
         });
       },

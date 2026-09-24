@@ -21,16 +21,14 @@ class HealthyAlternativesScreen extends StatelessWidget {
         centerTitle: true,
       ),
       body: StreamBuilder<QuerySnapshot>(
+        // عرض جميع البدائل المضافة سابقاً والمعتمدة، مع استثناء ما هو قيد المراجعة أو مرفوض
         stream: FirebaseFirestore.instance
             .collection('healthy_alternatives')
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: kPrimaryColor));
-          }
-
-          if (snapshot.hasError) {
-            return Center(child: Text('خطأ: ${snapshot.error}'));
+            return const Center(
+                child: CircularProgressIndicator(color: kPrimaryColor));
           }
 
           if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -40,23 +38,34 @@ class HealthyAlternativesScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.swap_horiz_rounded, size: 80, color: Colors.grey[300]),
                   const SizedBox(height: 15),
-                  const Text(
-                    'لا توجد بدائل صحية مضافة حالياً.\nيمكن للمشرف إضافتها من لوحة التحكم.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 16, fontFamily: 'Tajawal', height: 1.8),
-                  ),
+                  const Text('لا توجد بدائل صحية حالياً.',
+                      style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 18,
+                          fontFamily: 'Tajawal')),
+                  const SizedBox(height: 8),
+                  Text('سيتم إضافة محتوى قريباً 🌱',
+                      style: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 14,
+                          fontFamily: 'Tajawal')),
                 ],
               ),
             );
           }
 
-          final docs = snapshot.data!.docs;
+          final itemsList = snapshot.data!.docs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            final status = data['status'];
+            // يظهر كل ما تم إضافته سابقاً أو تم اعتماده، ويُستثنى فقط ما هو قيد المراجعة أو مرفوض
+            return status != 'pending' && status != 'rejected';
+          }).map((doc) => doc.data() as Map<String, dynamic>).toList();
 
           return ListView.builder(
             padding: const EdgeInsets.all(15),
-            itemCount: docs.length,
+            itemCount: itemsList.length,
             itemBuilder: (context, index) {
-              final d = docs[index].data() as Map<String, dynamic>;
+              final d = itemsList[index];
               final originalFood = d['originalFood'] ?? '';
               final alternativeFood = d['alternativeFood'] ?? '';
               final reason = d['reason'] ?? '';

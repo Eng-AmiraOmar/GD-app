@@ -113,6 +113,12 @@ class _NotificationSettingsDialogState extends State<NotificationSettingsDialog>
       notifService.listenToGlobalNotifications(health.condition);
     }
 
+    // إرسال إشعار تجريبي فوري للتأكد من عمل نظام الإشعارات
+    await notifService.showInstantNotification(
+      title: '🔔 إشعارات غذائي دوائي',
+      body: 'تم حفظ وتفعيل التذكيرات الصحية بنجاح! 🎉',
+    );
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم حفظ وجدولة الإشعارات بنجاح!'), backgroundColor: NotificationSettingsDialog.kPrimaryColor)

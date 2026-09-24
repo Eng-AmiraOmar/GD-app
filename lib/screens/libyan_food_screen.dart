@@ -1,71 +1,92 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/recipe.dart';
 import 'recipe_details_screen.dart';
 import '../widgets/custom_back_button.dart';
-import '../services/api_service.dart';
-import '../app_config.dart';
 
 class LibyanFoodScreen extends StatelessWidget {
   const LibyanFoodScreen({super.key});
 
-
-
   @override
   Widget build(BuildContext context) {
     const kPrimaryColor = Color(0xFF1E6F5C);
-    final user = FirebaseAuth.instance.currentUser;
-    final isAdmin = user?.email?.trim().toLowerCase() == AppConfig.adminEmail;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("أكلات ليبية صحية 🥘", style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
+        title: const Text("أكلات ليبية صحية 🥘",
+            style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal')),
         backgroundColor: kPrimaryColor,
         foregroundColor: Colors.white,
         leading: const CustomBackButton(),
         centerTitle: true,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance.collection('libyan_recipes').snapshots(),
+        // عرض جميع الأكلات المضافة سابقاً والمعتمدة، مع استثناء ما هو قيد المراجعة أو مرفوض
+        stream: FirebaseFirestore.instance
+            .collection('libyan_recipes')
+            .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: kPrimaryColor));
+            return const Center(
+                child: CircularProgressIndicator(color: kPrimaryColor));
           }
-          
-          if (snapshot.hasError) {
-            return Center(child: Text('حدث خطأ في جلب البيانات: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
-          }
-          
+
           if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            // استخدام الوصفات المحلية المحفوظة في التطبيق إذا كانت قاعدة البيانات فارغة
-            final localRecipes = ApiService().getEmergencyLocalRecipesSync();
-            
-            if (localRecipes.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.restaurant_menu_outlined, size: 80, color: Colors.grey[300]),
-                    const SizedBox(height: 15),
-                    const Text('لا توجد أكلات مضافة حالياً.', style: TextStyle(color: Colors.grey, fontSize: 18, fontFamily: 'Tajawal')),
-                  ],
-                ),
-              );
-            }
-            
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: localRecipes.length,
-              itemBuilder: (context, index) {
-                final recipe = localRecipes[index];
-                return _buildRecipeCard(context, recipe, kPrimaryColor);
-              },
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.restaurant_menu_outlined,
+                      size: 80, color: Colors.grey[300]),
+                  const SizedBox(height: 15),
+                  const Text('لا توجد أكلات مضافة حالياً.',
+                      style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 18,
+                          fontFamily: 'Tajawal')),
+                  const SizedBox(height: 8),
+                  Text('سيتم إضافة محتوى قريباً 🌟',
+                      style: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 14,
+                          fontFamily: 'Tajawal')),
+                ],
+              ),
             );
           }
 
-          final recipes = snapshot.data!.docs.map((doc) => Recipe.fromFirestore(doc.data() as Map<String, dynamic>, doc.id)).toList();
+          final recipes = snapshot.data!.docs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            final status = data['status'];
+            // يظهر كل ما تم إضافته سابقاً أو تم اعتماده، ويُستثنى فقط ما هو قيد المراجعة أو مرفوض
+            return status != 'pending' && status != 'rejected';
+          }).map((doc) {
+            try {
+              return Recipe.fromFirestore(
+                  doc.data() as Map<String, dynamic>, doc.id);
+            } catch (_) {
+              return null;
+            }
+          }).whereType<Recipe>().toList();
+
+          if (recipes.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.restaurant_menu_outlined,
+                      size: 80, color: Colors.grey[300]),
+                  const SizedBox(height: 15),
+                  const Text('لا توجد أكلات مضافة حالياً.',
+                      style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 18,
+                          fontFamily: 'Tajawal')),
+                ],
+              ),
+            );
+          }
 
           return ListView.builder(
             padding: const EdgeInsets.all(16),

@@ -1,3 +1,19 @@
+// ============================================================
+// : screens/admin_panel_screen.dart
+// :    ()
+// : Screen Layer      
+//
+//      
+//   1.    (Tabs)   :
+//      -  (Products)
+//      -  (Stores)
+//      -  (Notifications)
+//      -   (Libyan Recipes)
+//      -   (Healthy Alternatives)
+//   2.      (   ).
+//   3.         ( ).
+//   4.      ImgBB     Firestore.
+// ============================================================
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -70,11 +86,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (picked != null) {
       setState(() {
-        if (type == 0) _pImageFile = picked;
-        else if (type == 1) _sImageFile = picked;
-        else if (type == 2) _rImageFile = picked;
-        else if (type == 3) _altOriginalImageFile = picked;
-        else if (type == 4) _altAlternativeImageFile = picked;
+        if (type == 0) { _pImageFile = picked; }
+        else if (type == 1) { _sImageFile = picked; }
+        else if (type == 2) { _rImageFile = picked; }
+        else if (type == 3) { _altOriginalImageFile = picked; }
+        else if (type == 4) { _altAlternativeImageFile = picked; }
       });
     }
   }
@@ -85,7 +101,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     setState(() => _isLoading = true);
     try {
       final imageUrl = await _uploadImageToImgbb(_pImageFile!);
-      if (imageUrl == null) throw Exception('فشل الرفع إلى ImgBB');
+      if (imageUrl == null) throw Exception('شل الرع إلى ImgBB');
       await FirebaseFirestore.instance.collection('products').add({
         'name': _pNameController.text.trim(),
         'price': double.tryParse(_pPriceController.text) ?? 0.0,
@@ -105,16 +121,105 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     finally { if (mounted) setState(() => _isLoading = false); }
   }
 
+  // ─── دوال نظام المراجعة ────────────────────────────────────────────
+  Future<void> _approveItem(DocumentReference ref) async {
+    setState(() => _isLoading = true);
+    try {
+      await ref.update({'status': 'approved'});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('✅ تم اعتماد العنصر وسيظهر للمستخدمين الآن'), backgroundColor: Color(0xFF1E6F5C)),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _rejectItem(DocumentReference ref) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد الرض والحذ 🗑', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        content: const Text('هل أنت متأكد من حذ هذا العنصر نهائياً من قاعدة البيانات والتنبيهات؟', style: TextStyle(fontFamily: 'Tajawal')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذ نهائي 🗑'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await ref.delete();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('🗑 تم حذ العنصر نهائياً بنجاح ولن يظهر مجدداً'), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ أثناء الحذ: $e'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _rejectAllPending(String collection) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذ جميع المعلقات 🗑', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        content: const Text('هل أنت متأكد من حذ جميع العناصر التي تنتظر المواقة دعة واحدة؟ لن تظهر ي التنبيهات مجدداً.', style: TextStyle(fontFamily: 'Tajawal')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('نعم، احذ الكل 🗑'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final snap = await FirebaseFirestore.instance.collection(collection).where('status', isEqualTo: 'pending').get();
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('🗑 تم حذ ${snap.docs.length} عنصر نهائياً بنجاح'), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+
   Future<void> _seedDummyProducts() async {
     setState(() => _isLoading = true);
     try {
       final List<Map<String, dynamic>> dummyProducts = [
         {
-          'name': 'خبز شوفان صحي',
+          'name': 'خبز شوان صحي',
           'price': 5.0,
           'category': 'مخبوزات',
           'storeName': 'مخبز الطبيعة',
-          'description': 'خبز مصنوع من الشوفان الخالص بدون دقيق أبيض، مناسب للدايت ولمرضى السكري.',
+          'description': 'خبز مصنوع من الشوان الخالص بدون دقيق أبيض، مناسب للدايت ولمرضى السكري.',
           'imageUrl': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80',
           'isHealthy': true,
         },
@@ -122,8 +227,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           'name': 'عسل سدر طبيعي 100%',
           'price': 45.0,
           'category': 'طبيعي',
-          'storeName': 'مناحل الشفاء',
-          'description': 'عسل سدر أصلي ممتاز لتقوية المناعة وتخفيف السعال، خالي من السكر الصناعي.',
+          'storeName': 'مناحل الشاء',
+          'description': 'عسل سدر أصلي ممتاز لتقوية المناعة وتخي السعال، خالي من السكر الصناعي.',
           'imageUrl': 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=400&q=80',
           'isHealthy': true,
         },
@@ -141,16 +246,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           'price': 120.0,
           'category': 'مكملات',
           'storeName': 'عالم المكملات',
-          'description': 'بروتين سريع الامتصاص لبناء العضلات، خالي من السكر المضاف.',
+          'description': 'بروتين سريع الامتصاص لبناء العضلات، خالي من السكر المضا.',
           'imageUrl': 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=400&q=80',
           'isHealthy': true,
         },
         {
-          'name': 'زبدة فول سوداني طبيعية',
+          'name': 'زبدة ول سوداني طبيعية',
           'price': 15.0,
           'category': 'طبيعي',
           'storeName': 'سوبر ماركت الطبيعة',
-          'description': 'زبدة فول سوداني خالية من الزيوت المهدرجة والسكر.',
+          'description': 'زبدة ول سوداني خالية من الزيوت المهدرجة والسكر.',
           'imageUrl': 'https://images.unsplash.com/photo-1586796336151-5182cb058e11?w=400&q=80',
           'isHealthy': true,
         },
@@ -174,7 +279,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إضافة منتجات تجريبية بنجاح! 📦'), backgroundColor: kPrimaryColor)
+          const SnackBar(content: Text('تم إضاة منتجات تجريبية بنجاح! 📦'), backgroundColor: kPrimaryColor)
         );
       }
     } catch (e) {
@@ -190,7 +295,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     setState(() => _isLoading = true);
     try {
       final imageUrl = await _uploadImageToImgbb(_sImageFile!);
-      if (imageUrl == null) throw Exception('فشل الرفع إلى ImgBB');
+      if (imageUrl == null) throw Exception('شل الرع إلى ImgBB');
       await FirebaseFirestore.instance.collection('stores').add({
         'name': _sNameController.text.trim(),
         'address': _sAddressController.text.trim(),
@@ -200,7 +305,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت الإضافة بنجاح! ✅'), backgroundColor: kPrimaryColor));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت الإضاة بنجاح! ✅'), backgroundColor: kPrimaryColor));
         _sNameController.clear(); _sAddressController.clear(); _sMapUrlController.clear();
         setState(() { _sImageFile = null; _isOnlineStore = false; });
       }
@@ -208,121 +313,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     finally { if (mounted) setState(() => _isLoading = false); }
   }
 
-  Future<void> _seedDefaultAlternatives() async {
-    setState(() => _isLoading = true);
-    try {
-      final existing = await FirebaseFirestore.instance.collection('healthy_alternatives').get();
-      final existingNames = existing.docs.map((d) => d.data()['originalFood'] as String?).where((n) => n != null).toList();
-
-      final List<Map<String, dynamic>> defaults = [
-        {
-          'originalFood': 'السكر الأبيض',
-          'alternativeFood': 'عسل طبيعي',
-          'reason': 'العسل الطبيعي غني بمضادات الأكسدة والإنزيمات المفيدة، بينما السكر الأبيض مُكرَّر ولا يحتوي على أي قيمة غذائية.',
-          'originalImage': 'https://images.unsplash.com/photo-1559181567-c3190ca9d112?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=400&q=80',
-        },
-        {
-          'originalFood': 'الخبز الأبيض',
-          'alternativeFood': 'خبز القمح الكامل',
-          'reason': 'خبز القمح الكامل غني بالألياف والمعادن ويُبطئ امتصاص السكر، عكس الخبز الأبيض الذي يرفع السكر بسرعة.',
-          'originalImage': 'https://images.unsplash.com/photo-1587536849024-50c43cd1d963?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80',
-        },
-        {
-          'originalFood': 'الأرز الأبيض',
-          'alternativeFood': 'الأرز البني',
-          'reason': 'الأرز البني يحتوي على القشرة الخارجية الغنية بالألياف والفيتامينات، وهو أقل تأثيراً على مستوى السكر في الدم.',
-          'originalImage': 'https://images.unsplash.com/photo-1536304447766-da0ed4ce1b73?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400&q=80',
-        },
-        {
-          'originalFood': 'الحليب كامل الدسم',
-          'alternativeFood': 'حليب اللوز',
-          'reason': 'حليب اللوز خالٍ من اللاكتوز ومنخفض السعرات، مثالي لمن لديهم حساسية للاكتوز أو يريدون تقليل الدهون.',
-          'originalImage': 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?w=400&q=80',
-        },
-        {
-          'originalFood': 'الزبدة العادية',
-          'alternativeFood': 'زيت الزيتون',
-          'reason': 'زيت الزيتون البكر الممتاز يحتوي على دهون أحادية غير مشبعة مفيدة للقلب، بعكس الزبدة الغنية بالدهون المشبعة.',
-          'originalImage': 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=400&q=80',
-        },
-        {
-          'originalFood': 'المشروبات الغازية',
-          'alternativeFood': 'ماء مع ليمون ونعناع',
-          'reason': 'المشروبات الغازية مليئة بالسكر والمواد الحافظة. ماء الليمون والنعناع يُرطب الجسم ويُعزز الهضم بشكل طبيعي.',
-          'originalImage': 'https://images.unsplash.com/photo-1624517452488-04869289c4ca?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=400&q=80',
-        },
-        {
-          'originalFood': 'البطاطس المقلية',
-          'alternativeFood': 'البطاطا الحلوة المشوية',
-          'reason': 'البطاطا الحلوة المشوية غنية بفيتامين A والألياف وذات مؤشر جلايسيمي أقل من البطاطس المقلية بالزيت.',
-          'originalImage': 'https://images.unsplash.com/photo-1630384060421-cb20d0e0649d?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1596097635121-14b63b7a0c19?w=400&q=80',
-        },
-        {
-          'originalFood': 'رقائق الشيبس',
-          'alternativeFood': 'المكسرات الطبيعية',
-          'reason': 'المكسرات الطبيعية غنية بالدهون الصحية والبروتين والمعادن، بينما الشيبس مليء بالملح والدهون المهدرجة الضارة.',
-          'originalImage': 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1598454444604-0b8c2c3e5fdd?w=400&q=80',
-        },
-        {
-          'originalFood': 'الآيس كريم',
-          'alternativeFood': 'فاكهة مجمدة مهروسة',
-          'reason': 'الفاكهة المجمدة المهروسة (مثل الموز والمانجو) تُعطيك نفس الإحساس الكريمي بدون سكر مضاف أو دهون مشبعة.',
-          'originalImage': 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400&q=80',
-        },
-        {
-          'originalFood': 'الملح الأبيض الزائد',
-          'alternativeFood': 'الأعشاب والتوابل الطبيعية',
-          'reason': 'الإكثار من الملح يرفع ضغط الدم. استخدام الكركم والكمون والزعتر يُضيف نكهة رائعة ويُقلل الالتهابات.',
-          'originalImage': 'https://images.unsplash.com/photo-1518110925495-5fe2fda0442c?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1506368083636-6defb67639a2?w=400&q=80',
-        },
-        {
-          'originalFood': 'الشوكولاتة بالحليب',
-          'alternativeFood': 'الشوكولاتة الداكنة',
-          'reason': 'الشوكولاتة الداكنة (70%+) غنية بمضادات الأكسدة والمغنيسيوم وأقل سكراً بكثير من الشوكولاتة بالحليب.',
-          'originalImage': 'https://images.unsplash.com/photo-1548907040-4d42de1f4bb5?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1511381939415-e44015466834?w=400&q=80',
-        },
-        {
-          'originalFood': 'المايونيز',
-          'alternativeFood': 'الأفوكادو المهروس',
-          'reason': 'الأفوكادو يمنحك نفس الكريمية الغنية مع دهون صحية أحادية غير مشبعة وفيتامينات متعددة، بدلاً من الدهون المشبعة في المايونيز.',
-          'originalImage': 'https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?w=400&q=80',
-          'alternativeImage': 'https://images.unsplash.com/photo-1519162808019-7de1683fa2ad?w=400&q=80',
-        },
-      ];
-
-      final itemsToAdd = defaults.where((item) => !existingNames.contains(item['originalFood'])).toList();
-      
-      if (itemsToAdd.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جميع البدائل الافتراضية موجودة بالفعل ✅'), backgroundColor: Colors.orange));
-        return;
-      }
-
-      final batch = FirebaseFirestore.instance.batch();
-      for (final item in itemsToAdd) {
-        final ref = FirebaseFirestore.instance.collection('healthy_alternatives').doc();
-        batch.set(ref, {...item, 'createdAt': FieldValue.serverTimestamp()});
-      }
-      await batch.commit();
-
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم إضافة ${itemsToAdd.length} بدائل جديدة بنجاح! 🌿'), backgroundColor: const Color(0xFF1E6F5C)));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
 
   Future<void> _uploadAlternative() async {
     if (!_altFormKey.currentState!.validate()) return;
@@ -331,24 +321,112 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     setState(() => _isLoading = true);
     try {
       final originalUrl = await _uploadImageToImgbb(_altOriginalImageFile!);
-      if (originalUrl == null) throw Exception('فشل رفع صورة الأكل الأصلي');
+      if (originalUrl == null) throw Exception('شل رع صورة الأكل الأصلي');
       final alternativeUrl = await _uploadImageToImgbb(_altAlternativeImageFile!);
-      if (alternativeUrl == null) throw Exception('فشل رفع صورة البديل');
+      if (alternativeUrl == null) throw Exception('شل رع صورة البديل');
       await FirebaseFirestore.instance.collection('healthy_alternatives').add({
         'originalFood': _altOriginalNameCtrl.text.trim(),
         'alternativeFood': _altAlternativeNameCtrl.text.trim(),
         'reason': _altReasonCtrl.text.trim(),
         'originalImage': originalUrl,
         'alternativeImage': alternativeUrl,
+        'status': 'approved',
         'createdAt': FieldValue.serverTimestamp(),
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضافة البديل بنجاح! 🌿'), backgroundColor: kPrimaryColor));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضاة البديل بنجاح! 🌿'), backgroundColor: kPrimaryColor));
         _altOriginalNameCtrl.clear(); _altAlternativeNameCtrl.clear(); _altReasonCtrl.clear();
         setState(() { _altOriginalImageFile = null; _altAlternativeImageFile = null; });
       }
     } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'))); }
     finally { if (mounted) setState(() => _isLoading = false); }
+  }
+
+  Future<void> _uploadRecipe() async {
+    if (!_recipeFormKey.currentState!.validate()) return;
+    if (_rImageFile == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء اختيار صورة للأكلة!'))); return; }
+    setState(() => _isLoading = true);
+    try {
+      final imageUrl = await _uploadImageToImgbb(_rImageFile!);
+      if (imageUrl == null) throw Exception('شل الرع إلى ImgBB');
+      // تضا الأكلة بحالة 'approved' مباشرة لأن الأدمن هو من يضيها
+      await FirebaseFirestore.instance.collection('libyan_recipes').add({
+        'title': _rTitleController.text.trim(),
+        'imageUrl': imageUrl,
+        'calories': int.tryParse(_rCaloriesController.text) ?? 0,
+        'prepTime': int.tryParse(_rTimeController.text) ?? 0,
+        'category': 'ليبية',
+        'ingredients': _rIngredientsController.text.split('\n').where((s) => s.isNotEmpty).toList(),
+        'instructions': _rInstructionsController.text.split('\n').where((s) => s.isNotEmpty).toList(),
+        'advice': _rAdviceController.text.trim(),
+        'suitableFor': [],
+        'status': 'approved',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضاة الأكلة بنجاح وتظهر للمستخدمين الآن! 🥘'), backgroundColor: Colors.brown));
+        _rTitleController.clear(); _rCaloriesController.clear(); _rTimeController.clear();
+        _rIngredientsController.clear(); _rInstructionsController.clear(); _rAdviceController.clear();
+        setState(() => _rImageFile = null);
+      }
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'))); }
+    finally { if (mounted) setState(() => _isLoading = false); }
+  }
+
+  /// يرسل الأكلات المحلية المشّرة إلى Firestore بحالة pending للمراجعة
+  Future<void> _seedLocalRecipesForReview() async {
+    final localRecipes = [
+      {'title': 'شربة ليبية صحية (بالدجاج والخضار)', 'imageUrl': 'https://images.unsplash.com/photo-1604152135912-04a022e23696?auto=format&fit=crop&w=800&q=85', 'calories': 250, 'prepTime': 35, 'category': 'شوربات', 'ingredients': ['صدر دجاج مقطع','بصل مبشور','طماطم معجون','شربة لسان العصور سمراء','نعناع مج','زيت زيتون'], 'instructions': ['شوح البصل والدجاج ي قليل من زيت الزيتون.','أض الطماطم والبهارات والماء واتركها تغلي.','أض الشربة السمراء والنعناع واتركها حتى تنضج.'], 'advice': 'نسخة صحية من الشربة الليبية، قليلة الدسم وممتازة للهضم.', 'suitableFor': ['صديق للقولون','عالي البروتين']},
+      {'title': 'مبطن صحي ي الرن', 'imageUrl': 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=85', 'calories': 320, 'prepTime': 45, 'category': 'غداء', 'ingredients': ['بطاطا مقطعة شرائح','لحم عجل مروم قليل الدسم','بقدونس وشبت','بصل مبشور','بيضة','بقسماط أسمر'], 'instructions': ['اخلط اللحم مع البصل والأعشاب والبهارات.','احش شرائح البطاطا بالخليط.','اغمسها ي البيض ثم البقسماط، واشويها ي الرن بدلاً من القلي.'], 'advice': 'مبطن ليبي أصيل مطبوخ بالرن لتقليل الدهون بنسبة 70%.', 'suitableFor': ['خالي من الجلوتين']},
+      {'title': 'كسكسي ليبي بالخضار', 'imageUrl': 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=85', 'calories': 380, 'prepTime': 40, 'category': 'غداء', 'ingredients': ['كسكسي قمح كامل','قرع أحمر','جزر','كوسا','حمص مسلوق','بصل'], 'instructions': ['اطبخ الكسكسي على البخار.','جهز مرق الخضار مع البصل والحمص والبهارات الليبية.','اسق الكسكسي بالمرق وقدمه مع الخضار المطبوخة.'], 'advice': 'مليء بالأليا واليتامينات، ومثالي كوجبة متكاملة.', 'suitableFor': ['نباتي','عالي الأليا']},
+      {'title': 'طاجين جبن ليبي صحي', 'imageUrl': 'https://images.unsplash.com/photo-1628292211915-4ba3d523678d?auto=format&fit=crop&w=800&q=85', 'calories': 290, 'prepTime': 30, 'category': 'عشاء', 'ingredients': ['صدر دجاج مطبوخ ومتت','بقدونس مروم','بطاطا مسلوقة','بيض','جبن قليل الدسم'], 'instructions': ['اخلط الدجاج مع البطاطا المسلوقة والبقدونس.','أض البيض والجبن وامزج جيداً.','ضعه ي طاجين واخبزه ي الرن حتى يحمر.'], 'advice': 'بديل صحي رائع للطاجين التقليدي، مليء بالبروتين ومناسب للرياضيين.', 'suitableFor': ['عالي البروتين']},
+      {'title': 'بسيسة ليبية صحية بزيت الزيتون', 'imageUrl': 'https://images.unsplash.com/photo-1517673400267-0251440c45dc?auto=format&fit=crop&w=800&q=85', 'calories': 220, 'prepTime': 10, 'category': 'طور', 'ingredients': ['دقيق شعير محمص','حمص محمص ومطحون','عدس محمص','زيت زيتون بكر','قليل من رب التمر للتحلية'], 'instructions': ['تخلط المكونات الجاة جيداً.','يضا زيت الزيتون ورب التمر وتعجن.','تؤكل مع كوب من الشاي الأخضر.'], 'advice': 'وجبة طور ليبية غنية بالطاقة والأليا الطبيعية.', 'suitableFor': ['عالي الأليا','نباتي']},
+      {'title': 'شكشوكة ليبية صحية', 'imageUrl': 'https://images.unsplash.com/photo-1590412200988-a436970781fa?auto=format&fit=crop&w=800&q=85', 'calories': 260, 'prepTime': 20, 'category': 'طور', 'ingredients': ['بيض','بصل مقطع','طماطم طازجة مرومة','لل أخضر حار','ثوم','زيت زيتون'], 'instructions': ['شوح البصل والثوم ي قليل من زيت الزيتون.','أض الطماطم واللل واتركها تتسبك.','أض البيض وغط المقلاة حتى ينضج.'], 'advice': 'طور بروتيني ممتاز، خالي من اللحوم المصنعة الدسمة.', 'suitableFor': ['كيتو','عالي البروتين']},
+      {'title': 'عصيدة شوان برب التمر', 'imageUrl': 'https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=800&q=85', 'calories': 280, 'prepTime': 15, 'category': 'تحلية', 'ingredients': ['دقيق الشوان','ماء مغلي','رشة ملح','رب التمر','زيت زيتون'], 'instructions': ['يغلى الماء مع الملح ثم يضا دقيق الشوان.','تشكل العصيدة وتقدم دائة.','يصب حولها زيت الزيتون ورب التمر.'], 'advice': 'نسخة صحية من العصيدة الليبية، خية على المعدة.', 'suitableFor': ['صديق للقولون','نباتي']},
+      {'title': 'مقروض ليبي مخبوز (بالشوان)', 'imageUrl': 'https://images.unsplash.com/photo-1579619171098-b64893798c8f?auto=format&fit=crop&w=800&q=85', 'calories': 190, 'prepTime': 50, 'category': 'تحلية', 'ingredients': ['سميد أسمر','دقيق الشوان','تمر معجون','زيت زيتون','ماء زهر'], 'instructions': ['يعجن السميد والشوان بالزيت وماء الزهر.','يحشى العجين بالتمر ويشكل ويقطع.','يخبز ي الرن بدلاً من القلي.'], 'advice': 'حلوى ليبية أصيلة مخبوزة وقليلة السكريات.', 'suitableFor': ['نباتي']},
+      {'title': 'سلاطة مشوية ليبية', 'imageUrl': 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?auto=format&fit=crop&w=800&q=85', 'calories': 120, 'prepTime': 30, 'category': 'وجبات خية', 'ingredients': ['طماطم','لل أخضر','بصل','ثوم','زيت زيتون','كمون وكروية'], 'instructions': ['اشو الخضار ي الرن أو على الحم.','قشر الخضار واهرسها جيداً.','تبلها بزيت الزيتون والكمون.'], 'advice': 'مقبلات صحية جداً، خالية من الدهون الضارة.', 'suitableFor': ['كيتو','نباتي','قليل السعرات']},
+      {'title': 'رشدة كسكاس صحية بالخضار', 'imageUrl': 'https://images.unsplash.com/photo-1621510456681-2330135e5871?auto=format&fit=crop&w=800&q=85', 'calories': 340, 'prepTime': 40, 'category': 'عشاء', 'ingredients': ['رشدة (مكرونة شعيرية ريعة)','حمص مسلوق','جزر وقرع','بصل شرائح','بهارات ليبية'], 'instructions': ['تبخر الرشدة على الكسكاس مرتين.','تجهز صلصة خية بالبصل والخضار والحمص.','تسقى الرشدة بالقليل من الصلصة وتقدم.'], 'advice': 'عشاء ليبي خي يعتمد على الطبخ بالبخار.', 'suitableFor': ['نباتي']},
+      {'title': 'البازين الصحي بدقيق الشعير', 'imageUrl': 'https://images.unsplash.com/photo-1541518763669-27fef04b14e8?auto=format&fit=crop&w=800&q=85', 'calories': 390, 'prepTime': 50, 'category': 'غداء', 'ingredients': ['دقيق شعير خالص','لحم عجل بدون دهن','طماطم طازجة','حمص مسلوق','بطاطا مسلوقة','بيضة مسلوقة','زيت زيتون'], 'instructions': ['يغلى دقيق الشعير ي الماء ويعصد جيداً.','تطهى الصلصة الحمراء خية بزيت الزيتون.','يسكب المرق حول القرص ويزين بالبيض والبطاطا.'], 'advice': 'البازين بالشعير غني بأليا تخض الكوليسترول وتنظم سكر الدم.', 'suitableFor': ['عالي الأليا','صديق للقولون']},
+      {'title': 'عصبان صحي مخبوز ي الرن', 'imageUrl': 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=85', 'calories': 330, 'prepTime': 60, 'category': 'غداء', 'ingredients': ['بقدونس وشبت أخضر','بصل مروم','طماطم طازجة','أرز بني','قطع لحم وكبدة صغيرة بدون دسم','بهارات عصبان'], 'instructions': ['تخلط الأعشاب مع الأرز البني واللحم والبهارات.','تحشى الأمعاء المنظة أو تل بقطع خية.','تسلق ثم تحمر ي الرن بدلاً من القلي.'], 'advice': 'غني بالأعشاب الخضراء والأرز البني ويطبخ بالرن لتقليل الدهون.', 'suitableFor': ['عالي البروتين','غني بالحديد']},
+      {'title': 'كمونية ليبية صحية', 'imageUrl': 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=85', 'calories': 310, 'prepTime': 35, 'category': 'غداء', 'ingredients': ['لحم كبدة وقلب هبر','ثوم مروم','كمون حوت وكروية','حمص مسلوق','طماطم معجون','زيت زيتون'], 'instructions': ['يشوح الثوم مع الكبدة واللحم ي قليل من زيت الزيتون.','تضا التوابل والكمون والحمص والماء.','تترك لتتسبك على نار هادئة.'], 'advice': 'وجبة ممتازة لمن يعانون من أنيميا نقص الحديد وقر الدم.', 'suitableFor': ['عالي البروتين','غني بالحديد']},
+      {'title': 'طبيخة اصوليا ليبية بالخضار', 'imageUrl': 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=85', 'calories': 270, 'prepTime': 40, 'category': 'غداء', 'ingredients': ['اصوليا بيضاء مسلوقة','بصل مروم','ثوم وكسبرة خضراء','طماطم مرومة','زيت زيتون','كمون'], 'instructions': ['يشوح البصل والثوم والكسبرة بزيت الزيتون.','تضا الاصوليا المسلوقة والطماطم والماء.','تترك لتتسبك وتقدم دائة مع خبز القمح الكامل.'], 'advice': 'الاصوليا مليئة بالبروتين النباتي والأليا الميدة لصحة الشرايين.', 'suitableFor': ['نباتي','عالي البروتين النباتي','صديق للقلب']},
+    ];
+
+    setState(() => _isLoading = true);
+    try {
+      int added = 0;
+      for (final recipe in localRecipes) {
+        // تحقق إن كانت موجودة بالعل (بأي حالة) لتجنب التكرار
+        final existing = await FirebaseFirestore.instance
+            .collection('libyan_recipes')
+            .where('title', isEqualTo: recipe['title'])
+            .limit(1)
+            .get();
+        if (existing.docs.isEmpty) {
+          await FirebaseFirestore.instance.collection('libyan_recipes').add({
+            ...recipe,
+            'status': 'pending',
+            'sourceType': 'local_seed',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          added++;
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(added > 0
+              ? 'تم إرسال $added أكلة للمراجعة ✅ راجعها أدناه ي قسم "تنتظر المواقة"'
+              : 'جميع الأكلات المحلية موجودة بالعل ي قاعدة البيانات'),
+            backgroundColor: Colors.brown,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<String?> _uploadImageToImgbb(XFile file) async {
@@ -365,45 +443,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     return null;
   }
 
-  Future<void> _uploadRecipe() async {
-    if (!_recipeFormKey.currentState!.validate()) return;
-    if (_rImageFile == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرجاء اختيار صورة للأكلة!'))); return; }
-    setState(() => _isLoading = true);
-    try {
-      final fileBytes = await _rImageFile!.readAsBytes();
-      final base64Image = base64Encode(fileBytes);
-      final response = await http.post(
-        Uri.parse('https://api.imgbb.com/1/upload'),
-        body: {'key': AppConfig.imgbbApiKey, 'image': base64Image},
-      );
-      final jsonResponse = jsonDecode(response.body);
-      String imageUrl = '';
-      if (response.statusCode == 200 && jsonResponse['success'] == true) {
-        imageUrl = jsonResponse['data']['url'];
-      } else {
-        // Fallback placeholder if ImgBB fails
-        imageUrl = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=60';
-      }
-      await FirebaseFirestore.instance.collection('libyan_recipes').add({
-        'title': _rTitleController.text.trim(),
-        'calories': int.tryParse(_rCaloriesController.text) ?? 0,
-        'prepTime': int.tryParse(_rTimeController.text) ?? 0,
-        'ingredients': _rIngredientsController.text.split('\n').where((s) => s.isNotEmpty).toList(),
-        'instructions': _rInstructionsController.text.split('\n').where((s) => s.isNotEmpty).toList(),
-        'advice': _rAdviceController.text.trim(),
-        'imageUrl': imageUrl,
-        'isHealthy': true,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إضافة الأكلة بنجاح! 🥘'), backgroundColor: kPrimaryColor));
-        _rTitleController.clear(); _rCaloriesController.clear(); _rTimeController.clear();
-        _rIngredientsController.clear(); _rInstructionsController.clear(); _rAdviceController.clear();
-        setState(() => _rImageFile = null);
-      }
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'))); }
-    finally { if (mounted) setState(() => _isLoading = false); }
-  }
 
   Future<void> _sendNotification() async {
     if (!_notifFormKey.currentState!.validate()) return;
@@ -428,7 +467,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user?.email?.trim().toLowerCase() != AppConfig.adminEmail) {
-      return const Scaffold(body: Center(child: Text('غير مصرح لك بدخول هذه الصفحة')));
+      return const Scaffold(body: Center(child: Text('غير مصرح لك بدخول هذه الصحة')));
     }
 
     return DefaultTabController(
@@ -480,18 +519,105 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
+          // ── بطاقة تنبيه المحتوى المعلّق ─────────────────────────────
+          _buildPendingAlertCard(),
           _buildStatCard('إجمالي المستخدمين المسجلين', 'users', Icons.people, Colors.blue, note: 'جميع البريدات المسجلة'),
-          _buildStatCard('الملفات الطبية المكتملة', 'health_profiles', Icons.health_and_safety, Colors.teal, filterField: 'isProfileSetup', filterValue: true),
+          _buildStatCard('الملات الطبية المكتملة', 'health_profiles', Icons.health_and_safety, Colors.teal, filterField: 'isProfileSetup', filterValue: true),
           _buildConditionsBreakdown(),
           const Divider(height: 40),
           _buildStatCard('إجمالي المنتجات المعروضة', 'products', Icons.shopping_cart, Colors.green),
           _buildStatCard('المتاجر المشتركة', 'stores', Icons.store, Colors.orange),
           _buildStatCard('طلبات المستخدمين', 'orders', Icons.receipt_long, Colors.indigo),
           _buildStatCard('التنبيهات العالمية المرسلة', 'global_notifications', Icons.campaign, Colors.purple),
-          _buildStatCard('الأكلات الليبية في الموسوعة', 'libyan_recipes', Icons.restaurant, Colors.brown),
-          _buildStatCard('البدائل الصحية المضافة', 'healthy_alternatives', Icons.swap_horiz_rounded, Colors.green),
+          _buildStatCard('الأكلات الليبية', 'libyan_recipes', Icons.restaurant, Colors.brown),
+          _buildStatCard('البدائل الصحية', 'healthy_alternatives', Icons.swap_horiz_rounded, Colors.green),
         ],
       ),
+    );
+  }
+
+  Widget _buildPendingAlertCard() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('libyan_recipes')
+          .where('status', isEqualTo: 'pending')
+          .snapshots(),
+      builder: (context, recipeSnap) {
+        return StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('healthy_alternatives')
+              .where('status', isEqualTo: 'pending')
+              .snapshots(),
+          builder: (context, altSnap) {
+            final recipePending = recipeSnap.data?.docs.length ?? 0;
+            final altPending = altSnap.data?.docs.length ?? 0;
+            final total = recipePending + altPending;
+            if (total == 0) return const SizedBox();
+            return InkWell(
+              onTap: () {
+                final controller = DefaultTabController.of(context);
+                if (recipePending > 0) {
+                  controller.animateTo(4);
+                } else if (altPending > 0) {
+                  controller.animateTo(5);
+                }
+              },
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 15),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFF3CD), Color(0xFFFFEBA3)],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFFFFC107), width: 1.5),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFC107).withOpacity(0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.pending_actions_rounded,
+                          color: Color(0xFFE65100), size: 28),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$total عنصر يحتاج مواقتك 🔔',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontFamily: 'Tajawal',
+                                fontSize: 15,
+                                color: Color(0xFF7B3F00)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${recipePending > 0 ? '🥘 $recipePending أكلة ليبية  ' : ''}${altPending > 0 ? '🌿 $altPending بديل صحي' : ''}',
+                            style: const TextStyle(
+                                fontFamily: 'Tajawal',
+                                fontSize: 12,
+                                color: Color(0xFF7B3F00)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios_rounded,
+                        color: Color(0xFFE65100), size: 16),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -644,23 +770,23 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             _buildTextField(controller: _pNameController, label: 'اسم المنتج', icon: Icons.shopping_bag_outlined),
             _buildTextField(controller: _pPriceController, label: 'السعر (د.ل)', icon: Icons.attach_money, isNumber: true),
             _buildTextField(controller: _pStoreController, label: 'اسم المتجر', icon: Icons.store_mall_directory_outlined),
-            _buildTextField(controller: _pDescController, label: 'الوصف التفصيلي', icon: Icons.description_outlined, maxLines: 3),
+            _buildTextField(controller: _pDescController, label: 'الوص التصيلي', icon: Icons.description_outlined, maxLines: 3),
             _buildCategoryDropdown(),
             const SizedBox(height: 40),
             _buildSubmitButton('نشر المنتج 🚀', _uploadProduct, kPrimaryColor),
             const SizedBox(height: 10),
-            _buildSubmitButton('إضافة منتجات تجريبية (Seeder) 📦', _seedDummyProducts, Colors.orange),
+            _buildSubmitButton('إضاة منتجات تجريبية (Seeder) 📦', _seedDummyProducts, Colors.orange),
             const SizedBox(height: 30),
             const Divider(),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('المنتجات المضافة مسبقاً', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
+              child: Text('المنتجات المضاة مسبقاً', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
             ),
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('products').orderBy('createdAt', descending: true).snapshots(),
               builder: (context, snap) {
                 if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                if (snap.data!.docs.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد منتجات مضافة بعد', style: TextStyle(color: Colors.grey, fontFamily: 'Tajawal'))));
+                if (snap.data!.docs.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد منتجات مضاة بعد', style: TextStyle(color: Colors.grey, fontFamily: 'Tajawal'))));
                 return ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -703,13 +829,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Tajawal')),
-        content: const Text('هل أنت متأكد من حذف هذا العنصر نهائياً؟', style: TextStyle(fontFamily: 'Tajawal')),
+        title: const Text('تأكيد الحذ', style: TextStyle(fontFamily: 'Tajawal')),
+        content: const Text('هل أنت متأكد من حذ هذا العنصر نهائياً؟', style: TextStyle(fontFamily: 'Tajawal')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           TextButton(
             onPressed: () async { await ref.delete(); if (ctx.mounted) Navigator.pop(ctx); },
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: const Text('حذ', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -719,29 +845,256 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   Widget _buildRecipeTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      child: Form(
-        key: _recipeFormKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildImagePicker(_rImageFile, 2),
-            const SizedBox(height: 20),
-            _buildTextField(controller: _rTitleController, label: 'اسم الأكلة الليبية', icon: Icons.restaurant),
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── قسم: أكلات تنتظر المواقة ───────────────────────────────
+          _buildPendingRecipesSection(),
+          const SizedBox(height: 20),
+
+          // ── زر إرسال الأكلات المحلية للمراجعة ───────────────────────
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF795548), Color(0xFF5D4037)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
               children: [
-                Expanded(child: _buildTextField(controller: _rCaloriesController, label: 'السعرات', icon: Icons.local_fire_department, isNumber: true)),
-                const SizedBox(width: 10),
-                Expanded(child: _buildTextField(controller: _rTimeController, label: 'الوقت (دقائق)', icon: Icons.timer, isNumber: true)),
+                const Row(
+                  children: [
+                    Icon(Icons.cloud_upload_rounded, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'إرسال الأكلات المحلية (14 أكلة) للمراجعة',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'اضغط لإرسال الأكلات الليبية المدمجة ي التطبيق إلى قائمة المراجعة. ستظهر ي قسم "تنتظر المواقة" أدناه.',
+                  style: TextStyle(color: Colors.white70, fontFamily: 'Tajawal', fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _seedLocalRecipesForReview,
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: const Text('إرسال للمراجعة 📋', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.brown[700],
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
               ],
             ),
-            _buildTextField(controller: _rIngredientsController, label: 'المكونات (كل سطر مكون)', icon: Icons.list, maxLines: 5),
-            _buildTextField(controller: _rInstructionsController, label: 'طريقة التحضير (كل سطر خطوة)', icon: Icons.format_list_numbered, maxLines: 5),
-            _buildTextField(controller: _rAdviceController, label: 'نصيحة طبية للأكلة', icon: Icons.health_and_safety, maxLines: 3),
-            const SizedBox(height: 40),
-            _buildSubmitButton('إضافة الأكلة للموسوعة 🥘', _uploadRecipe, Colors.brown),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text('إضاة أكلة ليبية جديدة ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Tajawal', color: kPrimaryColor)),
+          ),
+
+          // ── نموذج إضاة أكلة جديدة ──────────────────────────────────
+          Form(
+            key: _recipeFormKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildImagePicker(_rImageFile, 2),
+                const SizedBox(height: 20),
+                _buildTextField(controller: _rTitleController, label: 'اسم الأكلة الليبية', icon: Icons.restaurant),
+                Row(
+                  children: [
+                    Expanded(child: _buildTextField(controller: _rCaloriesController, label: 'السعرات', icon: Icons.local_fire_department, isNumber: true)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _buildTextField(controller: _rTimeController, label: 'الوقت (دقائق)', icon: Icons.timer, isNumber: true)),
+                  ],
+                ),
+                _buildTextField(controller: _rIngredientsController, label: 'المكونات (كل سطر مكون)', icon: Icons.list, maxLines: 5),
+                _buildTextField(controller: _rInstructionsController, label: 'طريقة التحضير (كل سطر خطوة)', icon: Icons.format_list_numbered, maxLines: 5),
+                _buildTextField(controller: _rAdviceController, label: 'نصيحة طبية للأكلة', icon: Icons.health_and_safety, maxLines: 3),
+                const SizedBox(height: 40),
+                _buildSubmitButton('إضاة الأكلة للموسوعة 🥘', _uploadRecipe, Colors.brown),
+              ],
+            ),
+          ),
+          const SizedBox(height: 30),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text('الأكلات الحالية والمعتمدة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
+          ),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('libyan_recipes')
+                .snapshots(),
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              final activeDocs = snap.data!.docs.where((d) {
+                final st = (d.data() as Map<String, dynamic>)['status'];
+                return st != 'pending' && st != 'rejected';
+              }).toList();
+              if (activeDocs.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد أكلات حالياً', style: TextStyle(color: Colors.grey, fontFamily: 'Tajawal'))));
+              return ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: activeDocs.length,
+                itemBuilder: (ctx, i) {
+                  final doc = activeDocs[i];
+                  final d = doc.data() as Map<String, dynamic>;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    child: ListTile(
+                      leading: d['imageUrl'] != null
+                        ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(d['imageUrl'], width: 50, height: 50, fit: BoxFit.cover))
+                        : const Icon(Icons.restaurant, color: Colors.brown),
+                      title: Text(d['title'] ?? '', style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${d['calories']?.toString() ?? '0'} سعرة  •  ${d['category'] ?? ''}', style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12)),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditRecipeScreen(doc: doc, data: d))),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                          onPressed: () => _confirmDelete(doc.reference),
+                        ),
+                      ]),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildPendingRecipesSection() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('libyan_recipes')
+          .where('status', isEqualTo: 'pending')
+          .snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData || snap.data!.docs.isEmpty) return const SizedBox();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFFC107), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.pending_actions_rounded, color: Color(0xFFE65100), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${snap.data!.docs.length} أكلة تنتظر مواقتك 🔔',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14, color: Color(0xFF7B3F00)),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _rejectAllPending('libyan_recipes'),
+                    icon: const Icon(Icons.delete_sweep_rounded, color: Colors.red, size: 18),
+                    label: const Text('حذ الكل', style: TextStyle(color: Colors.red, fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 12)),
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: snap.data!.docs.length,
+              itemBuilder: (ctx, i) {
+                final doc = snap.data!.docs[i];
+                final d = doc.data() as Map<String, dynamic>;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFDE7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFFE082), width: 1.5),
+                  ),
+                  child: Column(
+                    children: [
+                      if ((d['imageUrl'] ?? '').isNotEmpty)
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                          child: Image.network(d['imageUrl'], height: 130, width: double.infinity, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(height: 80, color: Colors.grey[200], child: const Icon(Icons.broken_image))),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(d['title'] ?? '', style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
+                            const SizedBox(height: 4),
+                            Text('${d['calories']?.toString() ?? '0'} سعرة  •  ${d['prepTime']?.toString() ?? '0'} دقيقة  •  ${d['category'] ?? ''}',
+                                style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Colors.grey)),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => _approveItem(doc.reference),
+                                    icon: const Icon(Icons.check_circle_rounded, size: 18),
+                                    label: const Text('قبول ✅', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: kPrimaryColor, foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _rejectItem(doc.reference),
+                                    icon: const Icon(Icons.cancel_outlined, size: 18, color: Colors.red),
+                                    label: const Text('رض 🚫', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, color: Colors.red)),
+                                    style: OutlinedButton.styleFrom(
+                                      side: const BorderSide(color: Colors.red),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const Divider(height: 30),
+          ],
+        );
+      },
     );
   }
 
@@ -756,12 +1109,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             _buildImagePicker(_sImageFile, 1),
             const SizedBox(height: 20),
             _buildTextField(controller: _sNameController, label: 'اسم المتجر', icon: Icons.store),
-            _buildTextField(controller: _sAddressController, label: _isOnlineStore ? 'وصف المتجر (أونلاين)' : 'العنوان بالتفصيل', icon: Icons.location_on),
+            _buildTextField(controller: _sAddressController, label: _isOnlineStore ? 'وص المتجر (أونلاين)' : 'العنوان بالتصيل', icon: Icons.location_on),
 
             // --- Map Link Field + Guide ---
             _buildTextField(
               controller: _sMapUrlController,
-              label: _isOnlineStore ? 'رابط صفحة الفيسبوك' : 'رابط Google Maps (انسخه مباشرة)',
+              label: _isOnlineStore ? 'رابط صحة اليسبوك' : 'رابط Google Maps (انسخه مباشرة)',
               icon: _isOnlineStore ? Icons.link : Icons.map,
             ),
 
@@ -780,16 +1133,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     Row(children: [
                       Icon(Icons.help_outline_rounded, color: Colors.blue.shade700, size: 18),
                       const SizedBox(width: 8),
-                      Text('كيف تحصل على رابط الموقع الصحيح؟',
+                      Text('كي تحصل على رابط الموقع الصحيح؟',
                         style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade700, fontFamily: 'Tajawal', fontSize: 13)),
                     ]),
                     const SizedBox(height: 10),
                     ...[
-                      ('1', 'افتح Google Maps على هاتفك 📱'),
+                      ('1', 'اتح Google Maps على هاتك 📱'),
                       ('2', 'ابحث عن المحل أو حرّك الخريطة لموقعه'),
                       ('3', 'اضغط على الموقع أو اسم المحل'),
                       ('4', 'اضغط على "مشاركة" ثم "نسخ الرابط"'),
-                      ('5', 'الصق الرابط في خانة رابط Google Maps أعلاه ✅'),
+                      ('5', 'الصق الرابط ي خانة رابط Google Maps أعلاه ✅'),
                     ].map((s) => Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
@@ -821,12 +1174,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             ],
 
             SwitchListTile(
-              title: const Text('متجر أونلاين فقط', style: TextStyle(fontFamily: 'Tajawal')),
+              title: const Text('متجر أونلاين قط', style: TextStyle(fontFamily: 'Tajawal')),
               value: _isOnlineStore,
               onChanged: (v) => setState(() => _isOnlineStore = v),
             ),
             const SizedBox(height: 20),
-            _buildSubmitButton('إضافة المتجر 🏪', _uploadStore, Colors.orange),
+            _buildSubmitButton('إضاة المتجر ', _uploadStore, Colors.orange),
           ],
         ),
       ),
@@ -847,11 +1200,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             _buildTextField(controller: _nBodyController, label: 'نص التنبيه', icon: Icons.message, maxLines: 4),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('إعدادات الاستهداف الذكي 🎯', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimaryColor)),
+              child: Text('إعدادات الاستهدا الذكي 🎯', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimaryColor)),
             ),
             DropdownButtonFormField<String>(
               value: _selectedTargetAudience,
-              decoration: InputDecoration(labelText: 'الفئة المستهدفة', prefixIcon: const Icon(Icons.people_outline, color: kPrimaryColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+              decoration: InputDecoration(labelText: 'الئة المستهدة', prefixIcon: const Icon(Icons.people_outline, color: kPrimaryColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
               items: _audiences.map((a) => DropdownMenuItem(value: a, child: Text(a))).toList(),
               onChanged: (v) => setState(() => _selectedTargetAudience = v!),
             ),
@@ -865,7 +1218,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             const SizedBox(height: 40),
             _buildSubmitButton('بث التنبيه الذكي الآن ✨', _sendNotification, Colors.blue),
             const SizedBox(height: 10),
-            const Text('سيصل هذا التنبيه فقط للمستخدمين الذين يطابقون الفئة المختارة بناءً على ملفهم الصحي.',
+            const Text('سيصل هذا التنبيه قط للمستخدمين الذين يطابقون الئة المختارة بناءً على ملهم الصحي.',
               style: TextStyle(fontSize: 11, color: Colors.grey), textAlign: TextAlign.center),
             const SizedBox(height: 30),
             const Divider(),
@@ -921,7 +1274,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('تعديل التنبيه ✏️', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        title: const Text('تعديل التنبيه ', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -948,7 +1301,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل التنبيه ✅'), backgroundColor: Colors.blue));
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            child: const Text('حفظ', style: TextStyle(fontFamily: 'Tajawal')),
+            child: const Text('حظ', style: TextStyle(fontFamily: 'Tajawal')),
           ),
         ],
       ),
@@ -1003,159 +1356,357 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   Widget _buildAlternativesTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      child: Form(
-        key: _altFormKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Seed Button Banner
-            Container(
-              padding: const EdgeInsets.all(14),
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1E6F5C), Color(0xFF29A073)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── قسم: بدائل تنتظر المواقة ─────────────────────────────
+          _buildPendingAlternativesSection(),
+          const SizedBox(height: 10),
+
+          // ── زر إرسال البدائل الاتراضية للمراجعة ──────────────────
+          Container(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1E6F5C), Color(0xFF29A073)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
               ),
-              child: Column(
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.auto_awesome, color: Colors.white, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'تعبئة البدائل الافتراضية تلقائياً',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'اضغط الزر أدناه لإضافة 12 بديل صحي جاهز مع صور مناسبة لكل بديل.',
-                    style: TextStyle(color: Colors.white70, fontFamily: 'Tajawal', fontSize: 12),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _seedDefaultAlternatives,
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('تعبئة البدائل الآن 🌿', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: kPrimaryColor,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.cloud_upload_rounded, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'إرسال البدائل الاتراضية للمراجعة',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'اضغط لإرسال 8 بدائل صحية مدمجة ي التطبيق إلى قائمة المراجعة. ستظهر ي قسم "تنتظر المواقة" أعلاه.',
+                  style: TextStyle(color: Colors.white70, fontFamily: 'Tajawal', fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _seedDefaultAlternativesForReview,
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: const Text('إرسال للمراجعة 📋', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: kPrimaryColor,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text('إضاة بديل صحي جديد يدوياً ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Tajawal', color: kPrimaryColor)),
+          ),
+
+          // ── نموذج إضاة بديل جديد ──────────────────────────────────
+          Form(
+            key: _altFormKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('صورة الأكل الأصلي (ابتعد عنه) 🚫', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: Colors.red)),
+                const SizedBox(height: 8),
+                _buildImagePicker(_altOriginalImageFile, 3),
+                const SizedBox(height: 16),
+                const Text('صورة البديل الصحي (استبدله بـ) ✅', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: Color(0xFF1E6F5C))),
+                const SizedBox(height: 8),
+                _buildImagePicker(_altAlternativeImageFile, 4),
+                const SizedBox(height: 20),
+                _buildTextField(controller: _altOriginalNameCtrl, label: 'اسم الأكل الأصلي (مثل: السكر الأبيض)', icon: Icons.dangerous_outlined),
+                _buildTextField(controller: _altAlternativeNameCtrl, label: 'اسم البديل الصحي (مثل: العسل الطبيعي)', icon: Icons.spa_outlined),
+                _buildTextField(controller: _altReasonCtrl, label: 'سبب الاستبدال (الائدة الصحية)', icon: Icons.info_outline, maxLines: 4),
+                const SizedBox(height: 20),
+                _buildSubmitButton('إضاة البديل الصحي 🌿', _uploadAlternative, const Color(0xFF1E6F5C)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text('البدائل الحالية والمعتمدة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
+          ),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('healthy_alternatives')
+                .snapshots(),
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              final activeDocs = snap.data!.docs.where((d) {
+                final st = (d.data() as Map<String, dynamic>)['status'];
+                return st != 'pending' && st != 'rejected';
+              }).toList();
+              if (activeDocs.isEmpty) return const Center(child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(Icons.swap_horiz_rounded, size: 50, color: Colors.grey),
+                    SizedBox(height: 10),
+                    Text('لا توجد بدائل حالياً',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontFamily: 'Tajawal', height: 1.6)),
+                  ],
+                ),
+              ));
+              return ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: activeDocs.length,
+                itemBuilder: (ctx, i) {
+                  final doc = activeDocs[i];
+                  final d = doc.data() as Map<String, dynamic>;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: (d['originalImage'] ?? '').isNotEmpty
+                          ? Image.network(d['originalImage'], width: 55, height: 55, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, size: 30))
+                          : const Icon(Icons.fastfood, size: 30),
+                      ),
+                      title: Text(
+                        d['originalFood'] ?? '',
+                        style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 13, color: Colors.red),
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Row(
+                        children: [
+                          const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF1E6F5C)),
+                          const SizedBox(width: 4),
+                          Expanded(child: Text(
+                            d['alternativeFood'] ?? '',
+                            style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF1E6F5C), fontWeight: FontWeight.w600),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                          )),
+                        ],
+                      ),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_rounded, color: Colors.blue, size: 22),
+                          tooltip: 'تعديل',
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditAlternativeScreen(doc: doc, data: d))),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_rounded, color: Colors.red, size: 22),
+                          tooltip: 'حذ',
+                          onPressed: () => _confirmDelete(doc.reference),
+                        ),
+                      ]),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingAlternativesSection() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('healthy_alternatives')
+          .where('status', isEqualTo: 'pending')
+          .snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData || snap.data!.docs.isEmpty) return const SizedBox();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFFC107), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.pending_actions_rounded, color: Color(0xFFE65100), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${snap.data!.docs.length} بديل يحتاج مواقتك 🔔',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', fontSize: 14, color: Color(0xFF7B3F00)),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _rejectAllPending('healthy_alternatives'),
+                    icon: const Icon(Icons.delete_sweep_rounded, color: Colors.red, size: 18),
+                    label: const Text('حذ الكل', style: TextStyle(color: Colors.red, fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 12)),
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
                   ),
                 ],
               ),
             ),
-
-            const Divider(),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('أو أضف بديلاً يدوياً 📝', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Tajawal', color: kPrimaryColor)),
-            ),
-
-            const Text('صورة الأكل الأصلي (ابتعد عنه) 🚫', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: Colors.red)),
-            const SizedBox(height: 8),
-            _buildImagePicker(_altOriginalImageFile, 3),
-            const SizedBox(height: 16),
-            const Text('صورة البديل الصحي (استبدله بـ) ✅', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: Color(0xFF1E6F5C))),
-            const SizedBox(height: 8),
-            _buildImagePicker(_altAlternativeImageFile, 4),
-            const SizedBox(height: 20),
-            _buildTextField(controller: _altOriginalNameCtrl, label: 'اسم الأكل الأصلي (مثل: السكر الأبيض)', icon: Icons.dangerous_outlined),
-            _buildTextField(controller: _altAlternativeNameCtrl, label: 'اسم البديل الصحي (مثل: العسل الطبيعي)', icon: Icons.spa_outlined),
-            _buildTextField(controller: _altReasonCtrl, label: 'سبب الاستبدال (الفائدة الصحية)', icon: Icons.info_outline, maxLines: 4),
-            const SizedBox(height: 20),
-            _buildSubmitButton('إضافة البديل الصحي 🌿', _uploadAlternative, const Color(0xFF1E6F5C)),
-            const SizedBox(height: 20),
-            const Divider(),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('البدائل المضافة مسبقاً', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Tajawal')),
-            ),
-            StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('healthy_alternatives').orderBy('createdAt', descending: true).snapshots(),
-              builder: (context, snap) {
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                if (snap.data!.docs.isEmpty) return const Center(child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Icon(Icons.swap_horiz_rounded, size: 50, color: Colors.grey),
-                      SizedBox(height: 10),
-                      Text('لا توجد بدائل مضافة بعد\nاضغط "تعبئة البدائل الآن" أعلاه',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey, fontFamily: 'Tajawal', height: 1.6)),
-                    ],
+            const SizedBox(height: 10),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: snap.data!.docs.length,
+              itemBuilder: (ctx, i) {
+                final doc = snap.data!.docs[i];
+                final d = doc.data() as Map<String, dynamic>;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFDE7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFFE082), width: 1.5),
                   ),
-                ));
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: snap.data!.docs.length,
-                  itemBuilder: (ctx, i) {
-                    final doc = snap.data!.docs[i];
-                    final d = doc.data() as Map<String, dynamic>;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: (d['originalImage'] ?? '').isNotEmpty
-                            ? Image.network(d['originalImage'], width: 55, height: 55, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, size: 30))
-                            : const Icon(Icons.fastfood, size: 30),
-                        ),
-                        title: Text(
-                          d['originalFood'] ?? '',
-                          style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 13, color: Colors.red),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Row(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF1E6F5C)),
-                            const SizedBox(width: 4),
-                            Expanded(child: Text(
-                              d['alternativeFood'] ?? '',
-                              style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF1E6F5C), fontWeight: FontWeight.w600),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                            )),
+                            if ((d['originalImage'] ?? '').isNotEmpty)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(d['originalImage'], width: 55, height: 55, fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, size: 30)),
+                              ),
+                            const SizedBox(width: 10),
+                            const Icon(Icons.swap_horiz_rounded, color: kPrimaryColor, size: 22),
+                            const SizedBox(width: 10),
+                            if ((d['alternativeImage'] ?? '').isNotEmpty)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(d['alternativeImage'], width: 55, height: 55, fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.spa, size: 30)),
+                              ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(d['originalFood'] ?? '', style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 13, color: Colors.red), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 3),
+                                  Text('→ ${d['alternativeFood'] ?? ''}', style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF1E6F5C), fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_rounded, color: Colors.blue, size: 22),
-                            tooltip: 'تعديل',
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditAlternativeScreen(doc: doc, data: d))),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_rounded, color: Colors.red, size: 22),
-                            tooltip: 'حذف',
-                            onPressed: () => _confirmDelete(doc.reference),
-                          ),
-                        ]),
-                      ),
-                    );
-                  },
+                        if ((d['reason'] ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(d['reason'], style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Colors.grey), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () => _approveItem(doc.reference),
+                                icon: const Icon(Icons.check_circle_rounded, size: 18),
+                                label: const Text('قبول ✅', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: kPrimaryColor, foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _rejectItem(doc.reference),
+                                icon: const Icon(Icons.cancel_outlined, size: 18, color: Colors.red),
+                                label: const Text('رض 🚫', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, color: Colors.red)),
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(color: Colors.red),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
+            const Divider(height: 30),
           ],
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  /// يرسل البدائل الاتراضية إلى Firestore بحالة pending للمراجعة
+  Future<void> _seedDefaultAlternativesForReview() async {
+    final defaultAlternatives = [
+      {'originalFood': 'السكر الأبيض المكرر', 'alternativeFood': 'العسل الطبيعي أو سكر الستييا', 'originalImage': 'https://images.unsplash.com/photo-1581441363689-1f3c3c414635?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1587049352847-4a222e784d38?auto=format&fit=crop&w=800&q=85', 'reason': 'العسل الطبيعي غني بمضادات الأكسدة والمعادن ولا يسبب طرات حادة ي سكر الدم مقارنة بالسكر المكرر.'},
+      {'originalFood': 'الزيوت النباتية المهدرجة', 'alternativeFood': 'زيت الزيتون البكر الممتاز', 'originalImage': 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1541256942802-7b29531f0df8?auto=format&fit=crop&w=800&q=85', 'reason': 'زيت الزيتون غني بأحماض أوميغا-9 والدهون الصحية غير المشبعة التي تحمي الشرايين وتكاح الالتهابات.'},
+      {'originalFood': 'الأرز الأبيض المكرر', 'alternativeFood': 'الأرز البني أو البرغل', 'originalImage': 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=800&q=85', 'reason': 'الأرز البني يحتظ بنخالته الغنية بالأليا الطبيعية ويتامينات ب، مما يبقي مستوى الشبع والسكر مستقراً.'},
+      {'originalFood': 'الخبز الأبيض السادة', 'alternativeFood': 'خبز القمح الكامل والشوان', 'originalImage': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?auto=format&fit=crop&w=800&q=85', 'reason': 'الخبز الكامل يزود الجسم بأليا تنشط حركة الأمعاء وتحمي من الإمساك وتمنع ارتاع الكوليسترول.'},
+      {'originalFood': 'المشروبات الغازية والعصائر المصنعة', 'alternativeFood': 'الماء بالليمون والنعناع أو العصائر الطازجة', 'originalImage': 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=800&q=85', 'reason': 'تجنب كميات السكر الهائلة والمواد الملونة الضارة، والاعتماد على ترطيب حقيقي ويتامين C طبيعي.'},
+      {'originalFood': 'رقائق الشيبس والبطاطس المقلية', 'alternativeFood': 'الشار بالهواء أو المكسرات النيئة', 'originalImage': 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=800&q=85', 'reason': 'الشار حبوب كاملة خية السعرات وغنية بالأليا، والمكسرات تمد الدماغ بالدهون الناعة.'},
+      {'originalFood': 'شوكولاتة الحليب المصنعة', 'alternativeFood': 'الشوكولاتة الداكنة (70%+ كاكاو)', 'originalImage': 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1606312619070-d48b4c652a52?auto=format&fit=crop&w=800&q=85', 'reason': 'الشوكولاتة الداكنة مصدر ائق لمضادات الأكسدة اللاونويد التي تدعم صحة القلب وتخض ضغط الدم.'},
+      {'originalFood': 'الحليب كامل الدسم والكريمة الثقيلة', 'alternativeFood': 'حليب اللوز أو الحليب قليل الدسم', 'originalImage': 'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=800&q=85', 'alternativeImage': 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=800&q=85', 'reason': 'حليب اللوز خي جداً، خالي من اللاكتوز، ويقلل نسبة الدهون المشبعة والسعرات الزائدة.'},
+    ];
+
+    setState(() => _isLoading = true);
+    try {
+      int added = 0;
+      for (final alt in defaultAlternatives) {
+        final existing = await FirebaseFirestore.instance
+            .collection('healthy_alternatives')
+            .where('originalFood', isEqualTo: alt['originalFood'])
+            .limit(1)
+            .get();
+        if (existing.docs.isEmpty) {
+          await FirebaseFirestore.instance.collection('healthy_alternatives').add({
+            ...alt,
+            'status': 'pending',
+            'sourceType': 'local_seed',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          added++;
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(added > 0
+              ? 'تم إرسال $added بديل للمراجعة ✅ راجعها ي قسم "تنتظر المواقة" أعلاه'
+              : 'جميع البدائل الاتراضية موجودة بالعل ي قاعدة البيانات'),
+            backgroundColor: kPrimaryColor,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
 
@@ -1166,7 +1717,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           child: DropdownButtonFormField<String>(
             value: _selectedCategory,
             decoration: InputDecoration(
-              labelText: 'التصنيف',
+              labelText: 'التصني',
               prefixIcon: const Icon(Icons.category_outlined, color: kPrimaryColor),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
             ),
@@ -1176,7 +1727,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         ),
         const SizedBox(width: 10),
         Tooltip(
-          message: 'إضافة تصنيف جديد',
+          message: 'إضاة تصني جديد',
           child: InkWell(
             onTap: _showAddCategoryDialog,
             borderRadius: BorderRadius.circular(12),
@@ -1200,13 +1751,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('إضافة تصنيف جديد', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        title: const Text('إضاة تصني جديد', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           textAlign: TextAlign.right,
           decoration: InputDecoration(
-            hintText: 'اسم التصنيف (مثل: عضوي)',
+            hintText: 'اسم التصني (مثل: عضوي)',
             hintStyle: const TextStyle(fontFamily: 'Tajawal'),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             prefixIcon: const Icon(Icons.category_outlined, color: kPrimaryColor),
@@ -1224,16 +1775,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 });
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('تمت إضافة تصنيف "$name" ✅'), backgroundColor: kPrimaryColor),
+                  SnackBar(content: Text('تمت إضاة تصني "$name" ✅'), backgroundColor: kPrimaryColor),
                 );
               } else if (_categories.contains(name)) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('هذا التصنيف موجود بالفعل'), backgroundColor: Colors.orange),
+                  const SnackBar(content: Text('هذا التصني موجود بالعل'), backgroundColor: Colors.orange),
                 );
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: kPrimaryColor, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            child: const Text('إضافة', style: TextStyle(fontFamily: 'Tajawal')),
+            child: const Text('إضاة', style: TextStyle(fontFamily: 'Tajawal')),
           ),
         ],
       ),
@@ -1314,8 +1865,8 @@ class _DataManagementScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
-        content: const Text('هل أنت متأكد من حذف هذا العنصر نهائياً؟'),
+        title: const Text('تأكيد الحذ'),
+        content: const Text('هل أنت متأكد من حذ هذا العنصر نهائياً؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           TextButton(
@@ -1323,7 +1874,7 @@ class _DataManagementScreen extends StatelessWidget {
               await ref.delete();
               if (context.mounted) Navigator.pop(context);
             }, 
-            child: const Text('حذف', style: TextStyle(color: Colors.red))
+            child: const Text('حذ', style: TextStyle(color: Colors.red))
           ),
         ],
       ),
@@ -1337,7 +1888,7 @@ class _DataManagementScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('تعديل التنبيه ✏️', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        title: const Text('تعديل التنبيه ', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1364,7 +1915,7 @@ class _DataManagementScreen extends StatelessWidget {
               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل التنبيه ✅'), backgroundColor: Colors.blue));
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            child: const Text('حفظ', style: TextStyle(fontFamily: 'Tajawal')),
+            child: const Text('حظ', style: TextStyle(fontFamily: 'Tajawal')),
           ),
         ],
       ),
@@ -1444,7 +1995,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
         if (uploaded != null) {
           finalImageUrl = uploaded;
         } else {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فشل رفع الصورة، تم الحفظ بالصورة القديمة'), backgroundColor: Colors.orange));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('شل رع الصورة، تم الحظ بالصورة القديمة'), backgroundColor: Colors.orange));
         }
       }
       await widget.doc.reference.update({
@@ -1455,6 +2006,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
         'instructions': _instructionsCtrl.text.split('\n').where((s) => s.isNotEmpty).toList(),
         'advice': _adviceCtrl.text.trim(),
         'imageUrl': finalImageUrl,
+        'status': 'approved',
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل الأكلة بنجاح! 🥘'), backgroundColor: Color(0xFF1E6F5C)));
@@ -1530,7 +2082,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
                                 children: [
                                   Icon(Icons.add_a_photo_outlined, size: 60, color: kColor),
                                   SizedBox(height: 10),
-                                  Text('اضغط لاختيار صورة من هاتفك', style: TextStyle(color: kColor, fontFamily: 'Tajawal')),
+                                  Text('اضغط لاختيار صورة من هاتك', style: TextStyle(color: kColor, fontFamily: 'Tajawal')),
                                 ],
                               ),
                       ),
@@ -1575,13 +2127,13 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
                   const SizedBox(height: 15),
                   TextFormField(
                     controller: _ingredientsCtrl,
-                    decoration: InputDecoration(labelText: 'المكونات (كل مكون في سطر)', prefixIcon: const Icon(Icons.list, color: kColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+                    decoration: InputDecoration(labelText: 'المكونات (كل مكون ي سطر)', prefixIcon: const Icon(Icons.list, color: kColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
                     maxLines: 5,
                   ),
                   const SizedBox(height: 15),
                   TextFormField(
                     controller: _instructionsCtrl,
-                    decoration: InputDecoration(labelText: 'طريقة التحضير (كل خطوة في سطر)', prefixIcon: const Icon(Icons.format_list_numbered, color: kColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
+                    decoration: InputDecoration(labelText: 'طريقة التحضير (كل خطوة ي سطر)', prefixIcon: const Icon(Icons.format_list_numbered, color: kColor), border: OutlineInputBorder(borderRadius: BorderRadius.circular(15))),
                     maxLines: 5,
                   ),
                   const SizedBox(height: 15),
@@ -1597,7 +2149,7 @@ class _EditRecipeScreenState extends State<EditRecipeScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _updateRecipe,
                       icon: const Icon(Icons.save),
-                      label: const Text('حفظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+                      label: const Text('حظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kColor, foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -1696,11 +2248,11 @@ class _EditProductScreenState extends State<EditProductScreen> {
           _tf(_nameCtrl, 'اسم المنتج', Icons.shopping_bag_outlined),
           _tf(_priceCtrl, 'السعر (د.ل)', Icons.attach_money, isNum: true),
           _tf(_storeCtrl, 'اسم المتجر', Icons.store_mall_directory_outlined),
-          _tf(_descCtrl, 'الوصف', Icons.description_outlined, lines: 3),
+          _tf(_descCtrl, 'الوص', Icons.description_outlined, lines: 3),
           const SizedBox(height: 20),
           SizedBox(width: double.infinity, height: 55,
             child: ElevatedButton.icon(onPressed: _save, icon: const Icon(Icons.save),
-              label: const Text('حفظ', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+              label: const Text('حظ', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: kColor, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))))),
         ])),
   );
@@ -1811,16 +2363,16 @@ class _EditStoreScreenState extends State<EditStoreScreen> {
                 Row(children: [
                   Icon(Icons.help_outline_rounded, color: Colors.blue.shade700, size: 18),
                   const SizedBox(width: 8),
-                  Text('كيف تحصل على الرابط الصحيح؟',
+                  Text('كي تحصل على الرابط الصحيح؟',
                     style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade700, fontFamily: 'Tajawal', fontSize: 13)),
                 ]),
                 const SizedBox(height: 10),
                 ...[
-                  ('1', 'افتح Google Maps على هاتفك 📱'),
+                  ('1', 'اتح Google Maps على هاتك 📱'),
                   ('2', 'ابحث عن المحل أو انتقل لموقعه'),
                   ('3', 'اضغط على اسم المحل أو الدبوس'),
                   ('4', 'اضغط "مشاركة" ثم "نسخ الرابط"'),
-                  ('5', 'الصق الرابط في الخانة أعلاه ✅'),
+                  ('5', 'الصق الرابط ي الخانة أعلاه ✅'),
                 ].map((s) => Padding(
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Row(
@@ -1854,7 +2406,7 @@ class _EditStoreScreenState extends State<EditStoreScreen> {
           ),
           SizedBox(width: double.infinity, height: 55,
             child: ElevatedButton.icon(onPressed: _save, icon: const Icon(Icons.save),
-              label: const Text('حفظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+              label: const Text('حظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))))),
           const SizedBox(height: 20),
         ])),
@@ -1908,6 +2460,7 @@ class _EditAlternativeScreenState extends State<EditAlternativeScreen> {
       await widget.doc.reference.update({
         'originalFood': _origCtrl.text.trim(), 'alternativeFood': _altCtrl.text.trim(),
         'reason': _reasonCtrl.text.trim(), 'originalImage': origUrl, 'alternativeImage': altUrl,
+        'status': 'approved',
       });
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل البديل ✅'), backgroundColor: kColor)); Navigator.pop(context); }
     } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'))); }
@@ -1956,7 +2509,7 @@ class _EditAlternativeScreenState extends State<EditAlternativeScreen> {
           const SizedBox(height: 20),
           SizedBox(height: 55,
             child: ElevatedButton.icon(onPressed: _save, icon: const Icon(Icons.save),
-              label: const Text('حفظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+              label: const Text('حظ التعديلات', style: TextStyle(fontSize: 18, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: kColor, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))))),
           const SizedBox(height: 20),
         ])),
@@ -1997,17 +2550,17 @@ class AdminOrdersScreen extends StatelessWidget {
               final city = data['shippingAddress']?['city'] ?? '';
               final street = data['shippingAddress']?['street'] ?? '';
               final phone = data['shippingAddress']?['phone'] ?? '';
-              final status = data['status'] ?? 'جاري التجهيز ⏳';
+              final status = data['status'] ?? 'جاري التجهيز ';
 
               Color getStatusColor(String s) {
                 if (s == 'مكتمل ✅') return Colors.green;
-                if (s == 'مرفوض ❌') return Colors.red;
+                if (s == 'مروض ') return Colors.red;
                 if (s == 'جاري التوصيل 🚚') return Colors.blue;
                 return Colors.orange;
               }
 
-              final validStatuses = ['جاري التجهيز ⏳', 'جاري التوصيل 🚚', 'مكتمل ✅', 'مرفوض ❌'];
-              final displayStatus = validStatuses.contains(status) ? status : 'جاري التجهيز ⏳';
+              final validStatuses = ['جاري التجهيز ', 'جاري التوصيل 🚚', 'مكتمل ✅', 'مروض '];
+              final displayStatus = validStatuses.contains(status) ? status : 'جاري التجهيز ';
 
               return Card(
                 elevation: 4,
@@ -2051,10 +2604,10 @@ class AdminOrdersScreen extends StatelessWidget {
                         ],
                       ),
                       const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider()),
-                      const Text('تفاصيل المنتجات:', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: kPrimaryColor)),
+                      const Text('تاصيل المنتجات:', style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Tajawal', color: kPrimaryColor)),
                       const SizedBox(height: 8),
                       ...items.map((i) {
-                         final itemName = i['product']?['name'] ?? i['name'] ?? 'اسم غير معروف';
+                         final itemName = i['product']?['name'] ?? i['name'] ?? 'اسم غير معرو';
                          return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(

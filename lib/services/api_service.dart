@@ -202,7 +202,7 @@ class ApiService {
       Recipe(
         id: 'libyan_1',
         title: 'شربة ليبية صحية (بالدجاج والخضار)',
-        imageUrl: 'https://images.unsplash.com/photo-1604152135912-04a022e23696?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1604152135912-04a022e23696?auto=format&fit=crop&w=800&q=85',
         calories: 250,
         prepTime: 35,
         ingredients: ['صدر دجاج مقطع', 'بصل مبشور', 'طماطم معجون', 'شربة لسان العصفور سمراء', 'نعناع مجفف', 'زيت زيتون'],
@@ -215,7 +215,7 @@ class ApiService {
       Recipe(
         id: 'libyan_2',
         title: 'مبطن صحي في الفرن',
-        imageUrl: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=85',
         calories: 320,
         prepTime: 45,
         ingredients: ['بطاطا مقطعة شرائح', 'لحم عجل مفروم قليل الدسم', 'بقدونس وشبت', 'بصل مبشور', 'بيضة', 'بقسماط أسمر'],
@@ -228,7 +228,7 @@ class ApiService {
       Recipe(
         id: 'libyan_3',
         title: 'كسكسي ليبي بالخضار',
-        imageUrl: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=85',
         calories: 380,
         prepTime: 40,
         ingredients: ['كسكسي قمح كامل', 'قرع أحمر', 'جزر', 'كوسا', 'حمص مسلوق', 'بصل'],
@@ -241,7 +241,7 @@ class ApiService {
       Recipe(
         id: 'libyan_4',
         title: 'طاجين جبن ليبي صحي',
-        imageUrl: 'https://images.unsplash.com/photo-1628292211915-4ba3d523678d?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1628292211915-4ba3d523678d?auto=format&fit=crop&w=800&q=85',
         calories: 290,
         prepTime: 30,
         ingredients: ['صدر دجاج مطبوخ ومفتت', 'بقدونس مفروم', 'بطاطا مسلوقة (بدل المقلية)', 'بيض', 'جبن قليل الدسم'],
@@ -254,7 +254,7 @@ class ApiService {
       Recipe(
         id: 'libyan_5',
         title: 'بسيسة ليبية صحية بزيت الزيتون',
-        imageUrl: 'https://images.unsplash.com/photo-1517673400267-0251440c45dc?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1517673400267-0251440c45dc?auto=format&fit=crop&w=800&q=85',
         calories: 220,
         prepTime: 10,
         ingredients: ['دقيق شعير محمص', 'حمص محمص ومطحون', 'عدس محمص', 'زيت زيتون بكر', 'قليل من رب التمر للتحلية'],
@@ -267,7 +267,7 @@ class ApiService {
       Recipe(
         id: 'libyan_6',
         title: 'شكشوكة ليبية صحية',
-        imageUrl: 'https://images.unsplash.com/photo-1590412200988-a436970781fa?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1590412200988-a436970781fa?auto=format&fit=crop&w=800&q=85',
         calories: 260,
         prepTime: 20,
         ingredients: ['بيض', 'بصل مقطع', 'طماطم طازجة مفرومة', 'فلفل أخضر حار (اختياري)', 'ثوم', 'زيت زيتون'],
@@ -280,7 +280,7 @@ class ApiService {
       Recipe(
         id: 'libyan_7',
         title: 'عصيدة شوفان برب التمر',
-        imageUrl: 'https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=800&q=85',
         calories: 280,
         prepTime: 15,
         ingredients: ['دقيق الشوفان (بدل الدقيق الأبيض)', 'ماء مغلي', 'رشة ملح', 'رب التمر (عسل التمر الطبيعي)', 'زيت زيتون (بدل الزبدة)'],
@@ -293,7 +293,7 @@ class ApiService {
       Recipe(
         id: 'libyan_8',
         title: 'مقروض ليبي مخبوز (بالشوفان)',
-        imageUrl: 'https://images.unsplash.com/photo-1579619171098-b64893798c8f?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1579619171098-b64893798c8f?auto=format&fit=crop&w=800&q=85',
         calories: 190,
         prepTime: 50,
         ingredients: ['سميد أسمر', 'دقيق الشوفان', 'تمر معجون (للحشو)', 'زيت زيتون (بدل السمن)', 'ماء زهر'],
@@ -306,7 +306,7 @@ class ApiService {
       Recipe(
         id: 'libyan_9',
         title: 'سلاطة مشوية ليبية',
-        imageUrl: 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1512149177596-f817c7ef5d4c?auto=format&fit=crop&w=800&q=85',
         calories: 120,
         prepTime: 30,
         ingredients: ['طماطم', 'فلفل أخضر', 'بصل', 'ثوم', 'زيت زيتون', 'كمون وكروية'],
@@ -319,7 +319,7 @@ class ApiService {
       Recipe(
         id: 'libyan_10',
         title: 'رشدة كسكاس صحية بالخضار',
-        imageUrl: 'https://images.unsplash.com/photo-1621510456681-2330135e5871?auto=format&fit=crop&w=400&q=80',
+        imageUrl: 'https://images.unsplash.com/photo-1621510456681-2330135e5871?auto=format&fit=crop&w=800&q=85',
         calories: 340,
         prepTime: 40,
         ingredients: ['رشدة (مكرونة شعيرية رفيعة)', 'حمص مسلوق', 'جزر وقرع', 'بصل شرائح', 'بهارات ليبية (بزار)'],
@@ -327,6 +327,58 @@ class ApiService {
         category: 'عشاء',
         suitableFor: ['نباتي'],
         advice: 'عشاء ليبي خفيف، يعتمد على الطبخ بالبخار الذي يحافظ على العناصر الغذائية.',
+        sourceUrl: 'https://spoonacular.com'
+      ),
+      Recipe(
+        id: 'libyan_11',
+        title: 'البازين الصحي بدقيق الشعير',
+        imageUrl: 'https://images.unsplash.com/photo-1541518763669-27fef04b14e8?auto=format&fit=crop&w=800&q=85',
+        calories: 390,
+        prepTime: 50,
+        ingredients: ['دقيق شعير خالص', 'لحم عجل بدون دهن', 'طماطم طازجة مفرومة', 'حمص مسلوق', 'بطاطا مسلوقة', 'بيضة مسلوقة', 'زيت زيتون'],
+        instructions: ['يُغلى دقيق الشعير في الماء ويعصد جيدا بالمعصاد حتى يتشكل القرص.', 'تطهى الصلصة الحمراء خفيفة بزيت الزيتون والحمص واللحم الهبر.', 'يُسكب المرق حول القرص ويُزين بالبيض المسلوق والبطاطا.'],
+        category: 'غداء',
+        suitableFor: ['عالي الألياف', 'صديق للقولون'],
+        advice: 'البازين بالشعير غني جداً بألياف البيتا-جلوكان التي تخفض الكوليسترول وتنظم سكر الدم.',
+        sourceUrl: 'https://spoonacular.com'
+      ),
+      Recipe(
+        id: 'libyan_12',
+        title: 'عصبان صحي مخبوز في الفرن',
+        imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=85',
+        calories: 330,
+        prepTime: 60,
+        ingredients: ['بقدونس وشبت وشبت أخضر', 'بصل مفروم', 'طماطم طازجة', 'أرز بني', 'قطع لحم وكبدة صغيرة بدون دسم', 'بهارات عصبان (حرارات وشوشة)'],
+        instructions: ['تُخلط الأعشاب المفرومة بكثرة مع الأرز البني واللحم والبهارات.', 'تُحشى الأمعاء المنظفة جيداً أو تُلف بقطع خفيفة.', 'تُسلق ثم تُحمر في الفرن بدلاً من القلي بالزيت.'],
+        category: 'غداء',
+        suitableFor: ['عالي البروتين', 'غني بالحديد'],
+        advice: 'نسخة صحية جداً غنية بالأعشاب الخضراء والأرز البني وتطبخ بالفرن لتقليل الدهون.',
+        sourceUrl: 'https://spoonacular.com'
+      ),
+      Recipe(
+        id: 'libyan_13',
+        title: 'كمونية ليبية صحية بالكمون والحمص',
+        imageUrl: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=85',
+        calories: 310,
+        prepTime: 35,
+        ingredients: ['لحم كبدة وقلب هبر', 'ثوم مفروم', 'كمون حوت وكروية', 'حمص مسلوق', 'طماطم معجون', 'زيت زيتون'],
+        instructions: ['يُشوح الثوم مع الكبدة واللحم في قليل من زيت الزيتون.', 'تُضاف التوابل والكمون العطري والحمص والماء.', 'تترك لتتسبك على نار هادئة حتى تنضج.'],
+        category: 'غداء',
+        suitableFor: ['عالي البروتين', 'غني بالحديد'],
+        advice: 'وجبة ممتازة جداً لمن يعانون من أنيميا نقص الحديد ومرضى فقر الدم.',
+        sourceUrl: 'https://spoonacular.com'
+      ),
+      Recipe(
+        id: 'libyan_14',
+        title: 'طبيخة فاصوليا ليبية بالخضار',
+        imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=85',
+        calories: 270,
+        prepTime: 40,
+        ingredients: ['فاصوليا بيضاء مسلوقة', 'بصل مفروم', 'ثوم وكسبرة خضراء', 'طماطم مفرومة', 'زيت زيتون', 'كمون'],
+        instructions: ['يُشوح البصل والثوم والكسبرة بزيت الزيتون.', 'تُضاف الفاصوليا المسلوقة والطماطم والماء.', 'تُترك لتتسبك وتُقدم دافئة مع خبز القمح الكامل.'],
+        category: 'غداء',
+        suitableFor: ['نباتي', 'عالي البروتين النباتي', 'صديق للقلب'],
+        advice: 'الفاصوليا مليئة بالبروتين النباتي والألياف القابلة للذوبان المفيدة لصحة الشرايين.',
         sourceUrl: 'https://spoonacular.com'
       ),
       Recipe(
